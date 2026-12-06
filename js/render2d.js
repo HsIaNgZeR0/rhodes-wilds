@@ -1,7 +1,7 @@
 // 固定斜俯視：地面依 43 度壓縮、人物直立，使用腳底深度排序。
 // 場景與 UI 全部由 Canvas 2D 繪製，WebGL 僅用於官方 Spine 骨架圖集。
 import { TILE, RAR, MATS, CROPS, IC } from './data.js';
-import { Ground, drawObj, hash, W, H, WAYPOINTS, PLOTS } from './world.js';
+import { Ground, GROUND_DECOR, drawObj, hash, W, H, WAYPOINTS, PLOTS } from './world.js';
 import * as World from './world.js';
 const OUTPOSTS = World.OUTPOSTS || [];
 import { SpineAtlas } from './spine2d.js';
@@ -11,19 +11,40 @@ export const R = { cam: { x: 0, y: 0, shake: 0, zoom: .9, angle: 43 }, locked: f
 let G, canvas, ctx, vw, vh, dpr, ground, ox = 0, oy = 0, zoom = .9;
 const SQUASH = Math.sin(43 * Math.PI / 180), BUCKET = TILE * 8;
 const buckets = new Map(), art = new Map(), icons = new Map();
+const readyObjects = new WeakSet(), objectJobs = new Set(); let objectScheduled = false, warmContext;
 const originalArt = new Set(['tree','pine','rock','icerock','crystal','cliff','building','car','rubble','lamp','tent','crates','fire','banner','grass','flower','debris','drift']);
 const coord = (x, y) => [(x - R.cam.x) * zoom + ox, (y - R.cam.y) * SQUASH * zoom + oy];
 const visible = (x, y, margin = 200) => x > -margin && x < vw + margin && y > -margin && y < vh + margin;
 const image = src => { if (!icons.has(src)) { const i = new Image(); i.src = src; icons.set(src, i); } return icons.get(src); };
 const icon = (id, x, y, size) => { const i = image(G.ui?.iconId(id) || IC(id)); if (i.complete && i.naturalWidth) ctx.drawImage(i, x - size / 2, y - size / 2, size, size); };
 R.resetCamera = () => { R.cam.followX = R.cam.followY = 0; R.cam.ready = false; };
+R.prepare = async () => {
+  const cam = { x: G.P.x - vw / (2 * zoom), y: G.P.y - vh * .57 / (SQUASH * zoom) };
+  ground.prewarm(cam, vw / zoom, vh / (SQUASH * zoom));
+  const jobs = G.world.objs.filter(o => {
+    const x = (o.x + .5) * TILE, y = (o.y + .5) * TILE;
+    return x > cam.x - 300 && x < cam.x + vw / zoom + 300 && y > cam.y - 250 && y < cam.y + vh / (SQUASH * zoom) + 1200 && !GROUND_DECOR.has(o.k);
+  });
+  const scratch = document.createElement('canvas').getContext('2d');
+  const props = new Promise(resolve => {
+    const drain = () => {
+      const t = performance.now();
+      while (jobs.length && performance.now() - t < 4) { const o = jobs.shift(); if (originalArt.has(o.k)) drawObj(scratch, o, 0, 0, 0); else propArt(o); readyObjects.add(o); }
+      if (!jobs.length) resolve(); else schedule();
+    };
+    const schedule = () => { if (typeof requestIdleCallback === 'function') requestIdleCallback(drain, { timeout: 50 }); else setTimeout(drain, 0); };
+    schedule();
+  });
+  await Promise.all([ground.ready(), props]);
+};
 
 R.init = game => {
   G = game; canvas = document.getElementById('game'); ctx = canvas.getContext('2d', { alpha: false });
   document.getElementById('gl').style.display = 'none'; canvas.style.cursor = 'crosshair';
-  G.atlas = new SpineAtlas(); ground = new Ground(G.world);
-  for (const o of G.world.objs) { const key = `${Math.floor(o.x / 8)},${Math.floor(o.y / 8)}`; if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(o); }
-  const resize = () => { vw = innerWidth; vh = innerHeight; dpr = Math.min(1.5, devicePixelRatio || 1); canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px'; R.dpr = dpr; };
+  G.atlas = new SpineAtlas(); G.atlas.onFrame = () => R.dirty = true; ground = new Ground(G.world);
+  for (const o of G.world.objs) { if (GROUND_DECOR.has(o.k)) continue; const key = `${Math.floor(o.x / 8)},${Math.floor(o.y / 8)}`; if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(o); }
+  // 高 DPI／4K 螢幕限制遊戲畫布約 207 萬像素，HUD 維持原生解析度。
+  const resize = () => { vw = innerWidth; vh = innerHeight; dpr = Math.min(1.5, devicePixelRatio || 1, Math.sqrt(2073600 / (vw * vh))); canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px'; R.dpr = dpr; R.dirty = true; };
   addEventListener('resize', resize); resize();
   canvas.addEventListener('wheel', e => {
     e.preventDefault(); const rect = canvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top, before = R.mouseWorld(x, y);
@@ -94,6 +115,9 @@ function propArt(o) {
 function prop(o) {
   const [x, y] = coord((o.x + .5) * TILE, (o.y + .5) * TILE);
   ctx.save(); ctx.translate(x, y); ctx.scale(zoom, zoom);
+  if (!readyObjects.has(o) && !['grass','flower','debris','drift'].includes(o.k)) {
+    queueObject(o); ctx.fillStyle = '#424c4966'; ctx.fillRect(-28, -12, 56, 18); ctx.restore(); return;
+  }
   // 站在高物件背後時僅淡化遮住玩家的部分，腳底排序仍保留。
   const a = originalArt.has(o.k) ? null : propArt(o), big = !!a?.hgt && a.hgt > 260;
   const tall = o.k === 'tower' || big, halfWidth = o.k === 'tower' ? 240 : big ? Math.max(110, a.width / 2 - 30) : 100, coverDepth = o.k === 'tower' ? Math.min(830, (o.hgt || 8) * TILE) / SQUASH + 180 : big ? a.hgt / SQUASH : 210;
@@ -102,6 +126,19 @@ function prop(o) {
   if (originalArt.has(o.k)) drawObj(ctx, o, 0, 0, G.t);
   else ctx.drawImage(a.canvas, -a.width / 2, -a.foot);
   ctx.restore();
+}
+function queueObject(o) {
+  if (readyObjects.has(o)) return; objectJobs.add(o);
+  if (objectScheduled) return; objectScheduled = true;
+  const work = () => {
+    objectScheduled = false; warmContext ||= document.createElement('canvas').getContext('2d'); const start = performance.now();
+    while (objectJobs.size && performance.now() - start < 2) {
+      const item = objectJobs.values().next().value; objectJobs.delete(item);
+      if (originalArt.has(item.k)) drawObj(warmContext, item, 0, 0, 0); else propArt(item); readyObjects.add(item);
+    }
+    if (objectJobs.size) queueObject(objectJobs.values().next().value);
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(work, { timeout: 50 }); else setTimeout(work, 0);
 }
 
 function actor(entity, slot, player = false) {
@@ -113,7 +150,7 @@ function actor(entity, slot, player = false) {
   const scale = zoom * slot.pixelToWorld, r = slot.rect();
   ellipse(x, y + 3 * zoom, (entity.r || 22) * zoom * .8, 7 * zoom, '#0a151855');
   ctx.save(); if (entity.dead || player && G.P.iframe > 0 && G.P.dodgeT <= 0) ctx.globalAlpha = .5;
-  if (r.y >= 0) { const dx = x - r.w * scale / 2, dy = y - (r.h - slot.foot) * scale; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale);
+  if (r.valid !== false && r.y >= 0) { const dx = x - r.w * scale / 2, dy = y - (r.h - slot.foot) * scale; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale);
     if (!player && entity.flash > 0 && !entity.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, entity.flash / .12) * .7; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale); } }
   ctx.restore();
 }
@@ -145,7 +182,6 @@ R.render = () => {
   ox = (Math.random() - .5) * R.cam.shake; oy = (Math.random() - .5) * R.cam.shake * SQUASH; R.cam.shake *= .86;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#242d30'; ctx.fillRect(0, 0, vw, vh); ctx.imageSmoothingEnabled = true;
   ctx.save(); ctx.translate(ox, oy); ctx.scale(zoom, zoom * SQUASH); ground.draw(ctx, R.cam, vw / zoom, vh / (zoom * SQUASH)); ctx.restore();
-  while (ground.cache.size > 96) ground.cache.delete(ground.cache.keys().next().value);
   // 家園地塊與作物保持在地面層，角色可以從前方經過。
   PLOTS.forEach((p, i) => { const [x, y] = coord((p.x + .5) * TILE, (p.y + .5) * TILE), saved = G.S.plots[i]; if (!visible(x, y)) return;
     ellipse(x, y, 26 * zoom, 15 * zoom, '#594c3f');
@@ -179,4 +215,5 @@ R.render = () => {
   for (const text of G.texts) { const [x, y] = coord(text.x, text.y); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - text.t); const pop = text.t < .12 ? 1 + (.12 - text.t) * 4 : 1; label(String(text.v ?? text.text ?? '') + (text.big && !text.label ? '!' : ''), x, y - text.t * 35, text.c, Math.round((text.big ? text.label ? 22 : 28 : 17) * pop)); ctx.restore(); }
   if (P.hurtT > 0) { ctx.fillStyle = `rgba(180,36,28,${P.hurtT * .35})`; ctx.fillRect(0, 0, vw, vh); }
   R.metrics = { drawMs: performance.now() - started, visibleItems: queue.length, atlasSlots: G.atlas.slots.length, groundChunks: ground.cache.size };
+  R.dirty = false;
 };

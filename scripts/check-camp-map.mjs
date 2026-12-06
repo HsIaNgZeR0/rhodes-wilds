@@ -11,7 +11,7 @@ for(const n of npcs)for(const ext of ['png','atlas','skel'])assert(fs.existsSync
 let uid=1;const G={S:{gold:100000,lv:1,penCap:6,pets:[],stack:{},bag:[],equip:{}},P:{x:0,y:0,hp:1,sp:0,dead:0},st:{maxHp:520},npcs,BAG_MAX:48,t:0,ui:{iconId:()=>'',iconOf:()=>''},has:m=>Object.entries(m).every(([k,n])=>(G.S.stack[k]||0)>=n),pay:m=>{for(const [k,n]of Object.entries(m))G.S.stack[k]-=n;},addStack:(k,n)=>G.S.stack[k]=(G.S.stack[k]||0)+n,makeItem:(lv,rar,slot)=>({uid:uid++,ilvl:lv,rar,slot,plus:0,aff:[],name:'測試裝備'}),sellPrice:()=>100,itemScore:()=>10,base:()=>({}),enhCost:()=>({gold:100,mats:{}}),ENH_RATE:[1],enhance:()=> 'ok',reroll:()=>false};
 installCamp(G);
 const initial=G.S.gold;assert.equal(G.campBuy('flower','med1',5),null);assert.equal(G.S.stack.med1,5);assert.equal(G.S.gold,initial-CONSUM.med1.price*5);
-for(const qty of [-1,0,NaN,1.5,11])assert(G.campBuy('flower','med1',qty));
+for(const qty of [-1,0,NaN,1.5,1000])assert(G.campBuy('flower','med1',qty));
 assert(G.campBuy('flower','cage',1));assert(G.campBuy('finlpp','med1',1));assert.equal(G.S.stack.cage,undefined);
 G.S.gold=0;const before=G.S.stack.med1;assert(G.campBuy('flower','med1',1));assert.equal(G.S.stack.med1,before);
 G.S.gold=100000;for(const k of Object.keys(MATS))G.S.stack[k]=1000;

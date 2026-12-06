@@ -69,49 +69,60 @@ function buildHud() {
   $('#hud').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) UI.toggle(b.dataset.open); const s = e.target.closest('[data-cast]'); if (s) G.cast(+s.dataset.cast); const p = e.target.closest('[data-pot]'); if (p) G.usePotion(G.S.belt[+p.dataset.pot]); });
 }
 let lastOp;
-// HUD 每幀更新：內容相同就不動 DOM，避免每幀重排版與圖片重新載入
-const D = sel => { const el = typeof sel === 'string' ? $(sel) : sel; return { set html(v) { if (el._h !== v) { el._h = v; el.innerHTML = v; } }, set text(v) { v = String(v); if (el._t !== v) { el._t = v; el.textContent = v; } } }; };
-UI.tick = () => {
+// HUD 最多每秒更新 30 次；相同內容保留原 DOM，避免反覆重建圖片與排版。
+const setHudHtml = (selector, html) => { const el = $(selector); if (el._hudHtml !== html) { el.innerHTML = html; el._hudHtml = html; } };
+const setHudStyle = (el, name, value) => { value = String(value); if (el.style[name] !== value) el.style[name] = value; };
+const setHudText = (el, text) => { text = String(text); if (el.textContent !== text) el.textContent = text; };
+const setHudClass = (el, name, on) => { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); };
+UI.tick = (dt = 1 / 60) => {
+  UI._hudElapsed = (UI._hudElapsed || 0) + dt;
+  if (lastOp === G.S.op && UI._hudElapsed < 1 / 30) return;
+  UI._hudElapsed = 0;
   const S = G.S, P = G.P, st = G.st, op = OPS[S.op];
   if (lastOp !== S.op) { lastOp = S.op; $('#pava').src = IC(S.op); buildSkills(); }
-  D('#pname').html = `${op.name}<span class="elite e${S.elite}">精英 ${S.elite}</span><span class="lv">Lv ${S.lv}</span>`;
-  const setBar = (sel, v, m, txt) => { const el = $(sel); el.querySelector('i').style.width = Math.max(0, Math.min(100, v / m * 100)) + '%'; D(el.querySelector('span')).text = txt; };
+  setHudHtml('#pname', `${op.name}<span class="elite e${S.elite}">精英 ${S.elite}</span><span class="lv">Lv ${S.lv}</span>`);
+  const setBar = (sel, v, m, txt) => { const el = $(sel); setHudStyle(el.querySelector('i'), 'width', (Math.max(0, Math.min(100, v / m * 100))).toFixed(1) + '%'); setHudText(el.querySelector('span'), txt); };
   setBar('.bar.hp', P.hp, st.maxHp, `${Math.ceil(P.hp)} / ${st.maxHp}`);
   setBar('.bar.sp', P.sp, 100, `技力 ${Math.floor(P.sp)}`);
   const need = xpNeed(S.lv); setBar('.bar.xp', S.xp, need, S.lv >= [20, 40, 60][S.elite] ? '等級上限（需精英化）' : `經驗 ${S.xp} / ${need}`);
-  D('#buffs').html = G.buffs.map(b => `<div class="buff">${esc(b.name)} <b>${Math.ceil(b.until - G.t)}s</b></div>`).join('');
-  D('#gold').html = `<img src="${IC('GOLD')}"> ${fmt(S.gold)}　<span class="pw">戰力 ${st.power}</span>`;
-  const Z = ZONES[G.zone]; D('#zname').html = `${Z.name}<small>${Z.safe ? '安全區' : `Lv ${Z.lv[0]}–${Z.lv[1]}`}</small>`;
+  setHudHtml('#buffs', G.buffs.map(b => `<div class="buff">${esc(b.name)} <b>${Math.ceil(b.until - G.t)}s</b></div>`).join(''));
+  setHudHtml('#gold', `<img src="${IC('GOLD')}"> ${fmt(S.gold)}　<span class="pw">戰力 ${st.power}</span>`);
+  const Z = ZONES[G.zone]; setHudHtml('#zname', `${Z.name}<small>${Z.safe ? '安全區' : `Lv ${Z.lv[0]}–${Z.lv[1]}`}</small>`);
   // 技能列
   op.skills.forEach((sk, i) => {
     const el = $(`#skills [data-cast="${i}"]`); if (!el) return; const cost = G.skillCost(i), un = G.skillUnlocked(i);
-    el.classList.toggle('locked', !un); el.classList.toggle('ready', un && P.sp >= cost && P.skillCd[i] <= 0);
-    el.querySelector('.cd').style.height = un ? Math.max(0, 1 - P.sp / cost, P.skillCd[i] > 0 ? 1 : 0) * 100 + '%' : '100%';
-    D(el.querySelector('.cdn')).text = !un ? '' : P.skillCd[i] > 0 ? P.skillCd[i].toFixed(1) : P.sp < cost ? Math.ceil(cost - P.sp) : '';
+    setHudClass(el, 'locked', !un); setHudClass(el, 'ready', un && P.sp >= cost && P.skillCd[i] <= 0);
+    setHudStyle(el.querySelector('.cd'), 'height', un ? Math.max(0, 1 - P.sp / cost, P.skillCd[i] > 0 ? 1 : 0) * 100 + '%' : '100%');
+    setHudText(el.querySelector('.cdn'), !un ? '' : P.skillCd[i] > 0 ? P.skillCd[i].toFixed(1) : P.sp < cost ? Math.ceil(cost - P.sp) : '');
   });
-  $('.slot.dodge .cd').style.height = Math.max(0, P.dodgeCd / 1.1) * 100 + '%';
-  D('.slot.dodge .cdn').text = P.dodgeCd > 0 ? P.dodgeCd.toFixed(1) : '';
+  setHudStyle($('.slot.dodge .cd'), 'height', (Math.max(0, P.dodgeCd / 1.1) * 100).toFixed(1) + '%');
+  setHudText($('.slot.dodge .cdn'), P.dodgeCd > 0 ? P.dodgeCd.toFixed(1) : '');
   // 腰包
   const beltKey = S.belt.join(',');
-  if (UI._beltKey !== beltKey) { UI._beltKey = beltKey; $('#belt').innerHTML = S.belt.map((id, i) => CONSUM[id] ? `<div class="slot pot" data-pot="${i}" data-tip="stack:${id}"><img src="${iconId(id)}"><em>${i + 1}</em><span class="n"></span><div class="cd"></div><b class="cdn"></b></div>` : `<div class="slot empty"><em>${i + 1}</em></div>`).join(''); }
-  $('#belt').querySelectorAll('.slot.pot').forEach(el => { const id = S.belt[+el.dataset.pot], c = CONSUM[id], n = S.stack[id] || 0, cdv = P.potCd[id] > 0 ? P.potCd[id] : 0; el.classList.toggle('none', n <= 0); D(el.querySelector('.n')).text = n; el.querySelector('.cd').style.height = (cdv / c.cd * 100) + '%'; D(el.querySelector('.cdn')).text = cdv > 0 ? Math.ceil(cdv) : ''; });
+  if (UI._beltKey !== beltKey) { UI._beltKey = beltKey; setHudHtml('#belt', S.belt.map((id, i) => CONSUM[id] ? `<div class="slot pot" data-pot="${i}" data-tip="stack:${id}"><img src="${iconId(id)}"><em>${i + 1}</em><span class="n"></span><div class="cd"></div><b class="cdn"></b></div>` : `<div class="slot empty"><em>${i + 1}</em></div>`).join('')); }
+  $('#belt').querySelectorAll('.slot.pot').forEach(el => {
+    const id = S.belt[+el.dataset.pot], c = CONSUM[id], n = S.stack[id] || 0, cdv = Math.max(0, P.potCd[id] || 0);
+    setHudClass(el, 'none', n <= 0); setHudText(el.querySelector('.n'), n);
+    setHudStyle(el.querySelector('.cd'), 'height', (cdv / c.cd * 100).toFixed(1) + '%');
+    setHudText(el.querySelector('.cdn'), cdv > 0 ? Math.ceil(cdv) : '');
+  });
   // 首領血條
   const boss = G.enemies.find(e => e.boss && !e.dead && e.aggro);
   $('#bossbar').style.display = boss ? 'block' : 'none';
   if (boss) { $('#bossbar .bn').textContent = `Lv${boss.lv}　${boss.E.name}`; setBar('.bar.boss', boss.hp, boss.maxHp, `${Math.ceil(boss.hp)} / ${boss.maxHp}`); }
   // 區域橫幅
   const zb = G.zoneBanner, zbe = $('#zonebanner');
-  if (zb && G.t - zb.t < 3.2) { zbe.style.opacity = Math.min(1, (3.2 - (G.t - zb.t)) / .8); D(zbe).html = `<div>${zb.name}</div><small>${ZONES.find(z => z.name === zb.name).safe ? '安全區域' : `建議等級 ${zb.lv[0]}–${zb.lv[1]}`}</small>`; } else zbe.style.opacity = 0;
+  if (zb && G.t - zb.t < 3.2) { zbe.style.opacity = Math.min(1, (3.2 - (G.t - zb.t)) / .8); setHudHtml('#zonebanner', `<div>${zb.name}</div><small>${ZONES.find(z => z.name === zb.name).safe ? '安全區域' : `建議等級 ${zb.lv[0]}–${zb.lv[1]}`}</small>`); } else zbe.style.opacity = 0;
   // 追蹤
   const story = G.STORY[S.story];
-  D('#tracker').html = `<div class="tk-h">主線</div><div class="tk-story">${esc(story.t)}</div><div class="tk-h">委託</div>` + S.bounties.map(b => `<div class="tk ${b.have >= b.n ? 'done' : ''}">${esc(G.bountyText(b))} <b>${b.have}/${b.n}</b></div>`).join('');
+  setHudHtml('#tracker', `<div class="tk-h">主線</div><div class="tk-story">${esc(story.t)}</div><div class="tk-h">委託</div>` + S.bounties.map(b => `<div class="tk ${b.have >= b.n ? 'done' : ''}">${esc(G.bountyText(b))} <b>${b.have}/${b.n}</b></div>`).join(''));
   // 訊息
-  D('#log').html = G.msgs.filter(m => G.t - m.t < 4).map(m => `<div style="color:${m.c};opacity:${Math.min(1, 4 - (G.t - m.t))}">${esc(m.text)}</div>`).join('');
+  setHudHtml('#log', G.msgs.filter(m => G.t - m.t < 4).map(m => `<div style="color:${m.c};opacity:${Math.min(1, 4 - (G.t - m.t))}">${esc(m.text)}</div>`).join(''));
   // 提示
   const n = G.nearNpc(); $('#prompt').style.display = P.dead ? 'block' : 'none';
-  if (!P.dead && !UI.cur && (G._hintT = (G._hintT || 0) + 1) % 10 === 0) { const ci = G.world.chests.findIndex((c, i) => Math.hypot((c.x + .5) * 64 - P.x, (c.y + .5) * 64 - P.y) < 110 && !G.chestOpen(i)); UI._hint = n ? `<small>按 F 與${n.name}對話</small>` : ci >= 0 ? `<small>按 F 打開${G.world.chests[ci].rare ? '稀有' : ''}補給箱</small>` : G.homeSpot() ? '<small>按 F 打開家園（農田／炊事台／獸欄）</small>' : ''; }
-  if (!P.dead && UI._hint && !UI.cur) { $('#prompt').style.display = 'block'; D('#prompt').html = UI._hint; }
-  if (P.dead) D('#prompt').html =`<div class="dead">作戰失敗</div><small>${Math.ceil(P.dead)} 秒後於營地重新部署</small>`;
+  if (!P.dead && !UI.cur && (G._hintT = (G._hintT || 0) + 1) % 3 === 0) { const ci = G.world.chests.findIndex((c, i) => Math.hypot((c.x + .5) * 64 - P.x, (c.y + .5) * 64 - P.y) < 110 && !G.chestOpen(i)); UI._hint = n ? `<small>按 F 與${n.name}對話</small>` : ci >= 0 ? `<small>按 F 打開${G.world.chests[ci].rare ? '稀有' : ''}補給箱</small>` : G.homeSpot() ? '<small>按 F 打開家園（農田／炊事台／獸欄）</small>' : ''; }
+  if (!P.dead && UI._hint && !UI.cur) { $('#prompt').style.display = 'block'; setHudHtml('#prompt', UI._hint); }
+  if (P.dead) setHudHtml('#prompt', `<div class="dead">作戰失敗</div><small>${Math.ceil(P.dead)} 秒後於營地重新部署</small>`);
   UI.blocking = !!UI.cur;
 };
 function buildSkills() {

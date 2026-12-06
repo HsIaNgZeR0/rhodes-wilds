@@ -241,10 +241,54 @@ export function groundColor(w, x, y) {
   const f = (n * pal.length) % 1, j = (hash(x, y, 4) - .5) * 4;
   return [a[0] + (b[0] - a[0]) * f + j, a[1] + (b[1] - a[1]) * f + j, a[2] + (b[2] - a[2]) * f + j];
 }
+export const GROUND_DECOR = new Set(['grass', 'shrub', 'pebble', 'flower', 'debris', 'drift']);
 export class Ground {
-  constructor(w) { this.w = w; this.cache = new Map(); }
+  constructor(w) {
+    this.w = w; this.cache = new Map(); this.previews = new Map(); this.pending = new Map(); this.scheduled = false; this.cacheLimit = 48; this.waiters = []; this.decor = new Map();
+    for (const o of w.objs) if (GROUND_DECOR.has(o.k)) { const key = Math.floor(o.x / CH) + ',' + Math.floor(o.y / CH); if (!this.decor.has(key)) this.decor.set(key, []); this.decor.get(key).push(o); }
+  }
+  ready() { return this.pending.size ? new Promise(resolve => this.waiters.push(resolve)) : Promise.resolve(); }
+  queueChunk(cx, cy) {
+    if (cx < 0 || cy < 0 || cx * CH >= W || cy * CH >= H) return;
+    const key = cx + ',' + cy;
+    if (this.cache.has(key) || this.pending.has(key)) return;
+    this.pending.set(key, { cx, cy });
+    this.schedule();
+  }
+  schedule() {
+    if (this.scheduled || !this.pending.size) return;
+    this.scheduled = true;
+    const run = () => {
+      this.scheduled = false; const started = performance.now(); let count = 0;
+      // 詳細貼圖移出戰鬥幀，每個背景工作最多建立兩塊、約 4 毫秒。
+      while (this.pending.size && count < 2 && performance.now() - started < 4) {
+        const [key, p] = this.pending.entries().next().value; this.pending.delete(key); this.chunk(p.cx, p.cy); count++;
+      }
+      if (!this.pending.size) this.waiters.splice(0).forEach(resolve => resolve());
+      this.schedule();
+    };
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 100 }); else setTimeout(run, 0);
+  }
+  preview(cx, cy) {
+    const key = cx + ',' + cy; if (this.previews.has(key)) return this.previews.get(key);
+    const c = document.createElement('canvas'); c.width = c.height = CH; const g = c.getContext('2d');
+    for (let yy = 0; yy < CH; yy++) for (let xx = 0; xx < CH; xx++) {
+      const x = cx * CH + xx, y = cy * CH + yy; if (x >= W || y >= H) continue;
+      const [r, green, b] = groundColor(this.w, x, y); const i = y * W + x;
+      g.fillStyle = this.w.block[i] === 2 ? this.w.zone[i] === 3 ? '#bdced8' : '#4c7681' : this.w.road[i] > .35 ? '#8b806a' : `rgb(${r | 0},${green | 0},${b | 0})`; g.fillRect(xx, yy, 1, 1);
+    }
+    this.previews.set(key, c); if (this.previews.size > 64) this.previews.delete(this.previews.keys().next().value); return c;
+  }
+  prewarm(cam, vw, vh) {
+    const cx0 = Math.floor(cam.x / CPX) - 1, cy0 = Math.floor(cam.y / CPX) - 1, cx1 = Math.floor((cam.x + vw) / CPX) + 1, cy1 = Math.floor((cam.y + vh) / CPX) + 1;
+    this.cacheLimit = Math.max(48, Math.min(160, (cx1 - cx0 + 1) * (cy1 - cy0 + 1)));
+    for (const [key, p] of this.pending) if (p.cx < cx0 || p.cx > cx1 || p.cy < cy0 || p.cy > cy1) this.pending.delete(key);
+    const cells = [], mx = (cx0 + cx1) / 2, my = (cy0 + cy1) / 2;
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) cells.push({ cx, cy, d: Math.abs(cx - mx) + Math.abs(cy - my) });
+    cells.sort((a, b) => a.d - b.d).forEach(p => this.queueChunk(p.cx, p.cy));
+  }
   chunk(cx, cy) {
-    const key = cx + ',' + cy; let c = this.cache.get(key); if (c) return c;
+    const key = cx + ',' + cy; let c = this.cache.get(key); if (c) { this.cache.delete(key); this.cache.set(key, c); return c; }
     c = document.createElement('canvas'); c.width = c.height = CPX; const g = c.getContext('2d'); const w = this.w;
     const x0 = cx * CH, y0 = cy * CH;
     // 底色（多畫一圈以便邊緣融合）
@@ -289,16 +333,27 @@ export class Ground {
         else if (z === 3) { if (h > .7) { g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(qx, qy, 2, 2); } else if (h < .12) { g.fillStyle = 'rgba(150,170,195,.25)'; g.beginPath(); g.ellipse(qx, qy, 14, 5, 0, 0, 7); g.fill(); } }
       }
     }
+    // 細小裝飾只在產生地形時畫一次，不再每幀繪製大面積透明布景。
+    for (const o of this.decor.get(key) || []) {
+      const px = (o.x + .5 - x0) * TILE, py = (o.y + .5 - y0) * TILE;
+      if (o.k === 'pebble') { g.fillStyle = '#77786d'; g.beginPath(); g.ellipse(px, py, 3 + o.v * 4, 2 + o.v * 2, o.v * 4, 0, 7); g.fill(); }
+      else if (o.k === 'shrub') { g.strokeStyle = ['#9a8a5a','#a89664','#857a4e'][o.v * 3 | 0]; g.lineWidth = 1.5; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(px + i * 3, py); g.lineTo(px + i * 7, py - 9 - o.v * 7); g.stroke(); } }
+      else drawObj(g, o, px, py, 0);
+    }
     this.cache.set(key, c);
-    if (this.cache.size > 160) this.cache.delete(this.cache.keys().next().value);
+    if (this.cache.size > this.cacheLimit) this.cache.delete(this.cache.keys().next().value);
     return c;
   }
   draw(ctx, cam, vw, vh) {
     const cx0 = Math.floor(cam.x / CPX), cy0 = Math.floor(cam.y / CPX), cx1 = Math.floor((cam.x + vw) / CPX), cy1 = Math.floor((cam.y + vh) / CPX);
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       if (cx < 0 || cy < 0 || cx * CH >= W || cy * CH >= H) continue;
-      ctx.drawImage(this.chunk(cx, cy), cx * CPX - cam.x, cy * CPX - cam.y, CPX + 1.5, CPX + 1.5);
+      const key = cx + ',' + cy, c = this.cache.get(key);
+      if (c) { this.cache.delete(key); this.cache.set(key, c); }
+      else this.queueChunk(cx, cy);
+      ctx.drawImage(c || this.preview(cx, cy), cx * CPX - cam.x, cy * CPX - cam.y, CPX + 1.5, CPX + 1.5);
     }
+    this.prewarm(cam, vw, vh);
   }
 }
 function drawWater(g, px, py, z, w, x, y) {

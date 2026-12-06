@@ -171,6 +171,7 @@ G.init = async () => {
   G.buildMinimap();
   if (!G.S.bounties.length) G.newBounties();
   setInterval(G.save, 15000); addEventListener('beforeunload', G.save);
+  await R.prepare?.(); G.zone = zoneIndexAt(G.P.x / TILE, G.P.y / TILE); G.ui?.tick(1 / 30); G.atlas.update(1 / 30); await G.atlas.ready(); R.render();
   requestAnimationFrame(loop);
 };
 G.refreshStats = () => { const old = G.st; G.st = G.stats(); if (G.P && old) G.P.hp = Math.min(G.P.hp, G.st.maxHp); };
@@ -689,7 +690,10 @@ G.openChest = i => {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  G.step(dt); G.render();
+  G.step(dt);
+  // 暫停面板的背景只在進入、縮放尺寸或角色快照完成時重畫。
+  if (!G.paused || !G._renderPaused || R.dirty) G.render();
+  G._renderPaused = G.paused;
   requestAnimationFrame(loop);
 }
 G.step = dt => {
