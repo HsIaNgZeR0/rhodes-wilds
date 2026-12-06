@@ -64,7 +64,7 @@ function buildHud() {
   </div><div id="menu">${MENU.map(([id, n, k]) => `<button data-open="${id}" title="${n}（${k}）"><svg viewBox="0 0 24 24">${MICON[id]}</svg><span>${n}</span><kbd>${k}</kbd></button>`).join('')}</div>
   <div id="tracker"></div>
   <div id="log"></div>
-  <div id="actionbar"><div id="skills"></div><div class="slot dodge" data-tip="翻滾閃避：短暫無敵（空白鍵或右鍵）"><b>⟳</b><em>SPACE</em><div class="cd"></div><b class="cdn"></b></div><div id="belt"></div></div>
+  <div id="actionbar"><div id="skills"></div><div class="slot dodge" data-tip="翻滾可取消普攻；命中前瞬間閃避：技力 +8，3 秒內下次普攻傷害 +50%（空白鍵或右鍵）"><b>⟳</b><em>SPACE</em><div class="cd"></div><b class="cdn"></b></div><div id="belt"></div></div>
   <div id="prompt"></div>`;
   $('#hud').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) UI.toggle(b.dataset.open); const s = e.target.closest('[data-cast]'); if (s) G.cast(+s.dataset.cast); const p = e.target.closest('[data-pot]'); if (p) G.usePotion(G.S.belt[+p.dataset.pot]); });
 }
@@ -85,7 +85,8 @@ UI.tick = (dt = 1 / 60) => {
   setBar('.bar.hp', P.hp, st.maxHp, `${Math.ceil(P.hp)} / ${st.maxHp}`);
   setBar('.bar.sp', P.sp, 100, `技力 ${Math.floor(P.sp)}`);
   const need = xpNeed(S.lv); setBar('.bar.xp', S.xp, need, S.lv >= [20, 40, 60][S.elite] ? '等級上限（需精英化）' : `經驗 ${S.xp} / ${need}`);
-  setHudHtml('#buffs', G.buffs.map(b => `<div class="buff">${esc(b.name)} <b>${Math.ceil(b.until - G.t)}s</b></div>`).join(''));
+  const combatHint = P.counterUntil > G.t ? '<div class="buff">反擊就緒 <b>普攻 ×1.5</b></div>' : P.comboUntil > G.t && P.combo ? `<div class="buff">連擊 <b>${P.combo}／3</b></div>` : '';
+  setHudHtml('#buffs', combatHint + G.buffs.map(b => `<div class="buff">${esc(b.name)} <b>${Math.ceil(b.until - G.t)}s</b></div>`).join(''));
   setHudHtml('#gold', `<img src="${IC('GOLD')}"> ${fmt(S.gold)}　<span class="pw">戰力 ${st.power}</span>`);
   const Z = ZONES[G.zone]; setHudHtml('#zname', `${Z.name}<small>${Z.safe ? '安全區' : `Lv ${Z.lv[0]}–${Z.lv[1]}`}</small>`);
   // 技能列
@@ -287,6 +288,7 @@ function helpPanel(head) {
   <p><kbd>W A S D</kbd> 移動　<kbd>左鍵</kbd>（按住）朝游標攻擊　<kbd>空白鍵</kbd>／<kbd>右鍵</kbd> 翻滾閃避（無敵）</p>
   <p><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 技能（消耗技力，技力會自動回復、攻擊命中也會回復）　<kbd>1–4</kbd> 腰包藥品</p>
   <p><b>固定 43° 斜俯視</b>，角色直立、前後分層。滑鼠游標瞄準，<kbd>滾輪</kbd>以游標為中心縮放，<kbd>Home</kbd>回到玩家；WASD 依畫面方向移動。</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
+  <div><h3>戰鬥節奏</h3><p>普攻依序為三段連擊，第三段傷害提高、近戰斬擊加寬，遠程可穿透一名敵人。連擊中斷一段時間後重置。翻滾可取消尚未出手的普攻。</p><p>在危險命中前的瞬間翻滾，觸發「精準閃避」：技力 +8，縮短本次翻滾冷卻，3 秒內下一次普攻傷害 +50%。同一次翻滾只獎勵一次。</p><p>紅色扇形與瞄準線會鎖定出手方向；走出範圍、繞到背後，或在敵人出手後的「硬直」反攻。術師與炮手會轟擊鎖定地點。連擊終段、技能與反擊能快速累積敵人血條下的藍色破勢條；破勢會打斷敵人，並使其 2.4 秒內承受傷害 +35%。首領的硬直較短。</p></div>
   <div><h3>玩法</h3><p>從營地出發，往東穿越三個區域：龍門外環荒野 → 切城廢墟 → 烏薩斯凍原，越往東越強；凍原南方的關口通往維多利亞 → 卡西米爾 → 伊比利亞 → 大炎，越往西越強。各地區有自己的特產素材、敵人與可捕捉生物。擊敗敵人可獲得經驗、龍門幣、素材與裝備（普通／精良／稀有／史詩／傳說）。金色名牌的是精英敵人，掉落更好的東西。</p>
   <p>等級 20、40 需要精英化才能繼續升級，精英化也會解鎖新技能。裝備向傑西卡購買、由年鍛造或重鑄、向米格魯升級，最高 +15。</p>
   <p>傷害分為<b style="color:#fff">物理</b>（受防禦減免）和<b style="color:#c79bff">法術</b>（受法抗百分比減免），和本家一樣。</p></div>

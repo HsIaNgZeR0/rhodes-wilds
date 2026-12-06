@@ -1,6 +1,7 @@
 // 核心：存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈
 import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TREES, KEY_REQ, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS, SLOTS } from './data.js';
 import { genWorld, solid, CAMP, BOSSES, WAYPOINTS, W, H, zoneIndexAt, PLOTS, KITCHEN, PEN, HOME, OUTPOSTS, SAFE_R, inSafe } from './world.js';
+import { inArc, attackBeat, enemyStyle, applyPressure, perfectEvade, drainActions } from './combat.js';
 import { R } from './render2d.js';
 
 import { placeCampNpcs, installCamp } from './camp.js';
@@ -182,7 +183,7 @@ G.loadOp = async (id) => {
     G.atlas.create(`assets/op/${id}/`, 'build_' + id, { fit: 128, anim: 'Move' })]);
   P.battle = b; P.walk = w; w.visible = false;
 };
-G.switchOp = async id => { if (G.S.op === id) return; G.S.op = id; G.linkEquip(); G.buffs = []; G.refreshStats(); await G.loadOp(id); G.msg(`切換幹員：${OPS[id].name}`, '#7fd4ff'); };
+G.switchOp = async id => { if (G.S.op === id) return; G.clearActions(); G.S.op = id; G.linkEquip(); G.buffs = []; G.refreshStats(); await G.loadOp(id); G.msg(`切換幹員：${OPS[id].name}`, '#7fd4ff'); };
 
 // ───────── 輸入 ─────────
 const keys = {}; const mouse = { x: 0, y: 0, down: false };
@@ -222,6 +223,14 @@ function moveEnt(e, dx, dy) {
 G.dealToEnemy = (en, raw, type, o = {}) => {
   if (en.dead) return 0;
   const st = G.st; let dmg = raw;
+  const broken = (en.brokenUntil || 0) > G.t;
+  if (broken) dmg *= 1.35;
+  // 盾牌正面減傷；出手／硬直時與繞背皆可突破。
+  if (en.style?.heavy && !broken && en.state === 'idle' && inArc(en, G.P, en.ang || 0, Infinity, Math.PI * .85)) dmg *= .7;
+  if (applyPressure(en, o.impact ?? (o.skill ? 28 : 10), G.t)) {
+    G.texts.push({ x: en.x, y: en.y - 110, v: '破勢！', c: '#7feaff', label: true, t: 0 });
+    G.fx.push({ k: 'ring', x: en.x, y: en.y, R: 85, t: 0, d: .3, c: '#7feaff' });
+  }
   const crit = !o.noCrit && rnd() * 100 < st.crit; if (crit) dmg *= st.critDmg / 100;
   if (en.elite || en.boss) dmg *= 1 + st.eliteDmg / 100;
   if (en.hp / en.maxHp < .3) dmg *= 1 + st.exec / 100;
@@ -252,7 +261,11 @@ G.chain = (from, dmg) => {
 };
 G.heal = (v, quiet) => { const P = G.P; if (P.dead) return; v *= 1 + (G.st.healIn || 0) / 100; const h = Math.min(G.st.maxHp - P.hp, v); if (h <= 0) return; P.hp += h; if (!quiet || h > 30) G.texts.push({ x: P.x, y: P.y - 90, v: '+' + Math.round(h), c: '#6dff8f', t: 0 }); };
 G.hurtPlayer = (raw, type, src) => {
-  const P = G.P, st = G.st; if (P.dead || P.iframe > 0 || inSafe(G, P.x, P.y)) return;
+  const P = G.P, st = G.st; if (P.dead || inSafe(G, P.x, P.y)) return false;
+  if (P.iframe > 0) {
+    if (perfectEvade(P, G.t)) { G.texts.push({ x: P.x, y: P.y - 110, v: '精準閃避 · 反擊就緒', c: '#7feaff', label: true, t: 0 }); G.fx.push({ k: 'ring', x: P.x, y: P.y, R: 90, t: 0, d: .35, c: '#7feaff' }); }
+    return false;
+  }
   let d = type === 'phys' ? raw * raw / (raw + st.def) : type === 'arts' ? raw * (1 - st.res / 100) : raw;
   d = Math.round(d * (1 - (st.dr || 0) / 100)); P.hp -= d; P.hurtT = .25; G.shake(4);
   G.texts.push({ x: P.x, y: P.y - 100, v: d, c: '#ff5a5a', t: 0 });
@@ -262,9 +275,10 @@ G.hurtPlayer = (raw, type, src) => {
     if (st.undying && P.undyingCd <= 0) { P.hp = 1; P.iframe = 2; P.undyingCd = 90; G.msg('「不屈」觸發！', '#5aa8ff'); return; }
     G.die();
   }
+  return true;
 };
 G.die = () => {
-  const P = G.P; P.dead = 3; P.hp = 0; G.sfx('die');
+  const P = G.P; G.clearActions(); P.dead = 3; P.hp = 0; G.sfx('die');
   P.battle?.play('Die', false); const lose = Math.floor(G.S.gold * .1); G.S.gold -= lose;
   G.msg(`你倒下了……損失 ${lose} 龍門幣`, '#ff6a55');
 };
@@ -272,6 +286,10 @@ G.respawn = () => {
   const P = G.P; P.dead = 0; P.hp = G.st.maxHp; P.sp = 30; P.x = (CAMP.x + .5) * TILE; P.y = (CAMP.y + 2.5) * TILE; P.iframe = 2; G.buffs = [];
   P.battle?.play('Idle');
 };
+
+G.actions = [];
+G.defer = (run, ms, attack = false) => G.actions.push({ run, at: G.t + ms / 1000, op: G.S.op, epoch: G.actionEpoch || 0, serial: attack ? G.P.attackSerial : null });
+G.clearActions = () => { G.actions = []; G.actionEpoch = (G.actionEpoch || 0) + 1; G.P.combo = 0; G.P.comboUntil = G.P.counterUntil = 0; };
 
 // ───────── 玩家行動 ─────────
 G.aimTarget = (range) => {
@@ -283,7 +301,8 @@ G.aimTarget = (range) => {
 };
 G.attack = () => {
   const P = G.P, op = OPS[G.S.op], st = G.st;
-  if (P.atkCd > 0 || P.dead || P.stun > 0 || P.dodgeT > 0 || P.act > 0) return;
+  if (G.paused || G.ui?.blocking || P.atkCd > 0 || P.dead || P.stun > 0 || P.dodgeT > 0 || P.act > 0) return;
+  const beat = attackBeat(P, G.t, st.interval, op.heavy); P.attackSerial ||= 0;
   const chim = G.buffs.some(b => b.chimera), burst = G.buffs.some(b => b.burst), tide = G.buffs.some(b => b.tide);
   const range = op.range * (chim ? 1.45 : 1);
   const { x: mx, y: my } = R.mouseWorld(mouse.x, mouse.y);
@@ -300,41 +319,43 @@ G.attack = () => {
     for (let i = 0; i < shots; i++) {
       let a = ang;
       if (burst) { const near = G.enemies.filter(e => !e.dead && dist(e, P) < range + 60); const t = near.length ? pick(near) : null; a = t ? Math.atan2(t.y - P.y, t.x - P.x) : ang + (rnd() - .5) * .5; }
-      setTimeout(() => G.projs.push({ own: 'p', x: P.x + Math.cos(a) * 30, y: P.y - 60 + Math.sin(a) * 30, vx: Math.cos(a) * op.proj.speed, vy: Math.sin(a) * op.proj.speed, life: range / op.proj.speed + .1, dmg: st.atk * (burst ? .75 : 1), type, r: chim ? 18 : op.proj.r, c: chim ? '#ff4a5a' : op.proj.color, pierce: chim ? 4 : 0, hit: new Set() }), i * 60 + 120);
+      G.defer(() => G.projs.push({ own: 'p', x: P.x + Math.cos(a) * 30, y: P.y - 60 + Math.sin(a) * 30, vx: Math.cos(a) * op.proj.speed, vy: Math.sin(a) * op.proj.speed, life: range / op.proj.speed + .1, dmg: st.atk * beat.mult * (burst ? .75 : 1), impact: beat.impact / shots, type, r: chim ? 18 : op.proj.r, c: beat.counter ? '#7feaff' : beat.step === 3 ? '#ffd35a' : chim ? '#ff4a5a' : op.proj.color, pierce: chim ? 4 : beat.pierce, hit: new Set() }), i * 60 + 120, true);
     }
     G.sfx('shoot');
   } else {
-    setTimeout(() => {
+    G.defer(() => {
       if (P.dead) return;
-      const arc = op.arc, R = range + 30;
-      G.fx.push({ k: 'slash', x: P.x, y: P.y - 40, a: ang, arc, R, t: 0, d: .22, c: op.heavy ? '#9fe6ff' : '#ffffff' });
+      const arc = op.arc * (beat.step === 3 ? 1.2 : 1), R = range + (beat.step === 3 ? 55 : 30);
+      G.fx.push({ k: 'slash', x: P.x, y: P.y - 40, a: ang, arc, R, t: 0, d: .22, c: beat.counter ? '#7feaff' : beat.step === 3 ? '#ffd35a' : op.heavy ? '#9fe6ff' : '#ffffff' });
       for (const e of G.enemies) {
         if (e.dead || !e.ready) continue; const dd = dist(e, P); if (dd > R + e.r) continue;
         let da = Math.abs(((Math.atan2(e.y - P.y, e.x - P.x) - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da > arc / 2 && dd > e.r + 30) continue;
-        G.dealToEnemy(e, st.atk, op.type, { kb: op.heavy ? 260 : 120 });
+        G.dealToEnemy(e, st.atk * beat.mult, op.type, { kb: beat.step === 3 ? 300 : op.heavy ? 260 : 120, impact: beat.impact });
         if (tide) { G.fx.push({ k: 'ring', x: e.x, y: e.y, R: 160, t: 0, d: .35, c: '#4fd1ff' }); for (const o of G.enemies) if (!o.dead && o !== e && dist(o, e) < 160) G.dealToEnemy(o, st.atk * .6, 'phys', { skill: true, noChain: true }); }
       }
       if (op.heavy) G.shake(3);
-    }, 90);
+    }, 90, true);
   }
 };
 G.dodge = () => {
-  const P = G.P; if (P.dodgeCd > 0 || P.dead || P.stun > 0) return;
+  const P = G.P; if (G.paused || G.ui?.blocking || P.dodgeCd > 0 || P.dead || P.stun > 0) return;
   const ix = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), iy = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), ax = R.camAxes();
   let dx = ax.rx * ix + ax.fx * iy, dy = ax.ry * ix + ax.fy * iy;
   if (!dx && !dy) { dx = P.aimX; dy = P.aimY; }
   const l = Math.hypot(dx, dy) || 1; P.dvx = dx / l * 820; P.dvy = dy / l * 820;
-  P.dodgeT = .22; P.iframe = .35; P.dodgeCd = 1.1 * (1 - G.st.dodge / 100); G.sfx('dodge');
+  P.attackSerial = (P.attackSerial || 0) + 1; P.act = 0; P.evadeAwarded = false;
+  P.dodgeT = .22; P.iframe = Math.max(P.iframe, .35); P.dodgeCd = 1.1 * (1 - G.st.dodge / 100); G.sfx('dodge');
 };
 G.skillUnlocked = i => i < [1, 2, 3][G.S.elite] && i < OPS[G.S.op].skills.length;
 G.skillLevel = i => (G.S.skillLv[G.S.op] || [1, 1, 1])[i];
 G.skillCost = i => { const s = OPS[G.S.op].skills[i]; return Math.round(s.sp * (1 - (G.skillLevel(i) - 1) * .05) * (1 - (G.st?.cdr || 0) / 100)); };
 G.cast = i => {
   const P = G.P, op = OPS[G.S.op], sk = op.skills[i], st = G.st;
-  if (!sk || P.dead || P.stun > 0) return;
+  if (G.paused || G.ui?.blocking || !sk || P.dead || P.stun > 0 || P.dodgeT > 0) return;
   if (!G.skillUnlocked(i)) { G.msg(`需要精英化 ${i} 才能使用「${sk.name}」`, '#ffb050'); return; }
   const cost = G.skillCost(i);
   if (P.sp < cost || P.skillCd[i] > 0) return;
+  P.attackSerial = (P.attackSerial || 0) + 1;
   P.sp -= cost; P.skillCd[i] = 1.5 * (1 - st.cdr / 100);
   const lvM = 1 + (G.skillLevel(i) - 1) * .1;
   const { x: mx, y: my } = R.mouseWorld(mouse.x, mouse.y), ang = Math.atan2(my - P.y, mx - P.x);
@@ -353,12 +374,12 @@ G.cast = i => {
     case 'charge': P.sp = Math.min(100, P.sp + 25); G.buffs.push({ id: sk.id, name: sk.name, until: G.t + dur, move: .4 }); break;
     case 'dash': {
       const steps = 12, dx = Math.cos(ang) * 230 / steps, dy = Math.sin(ang) * 230 / steps, hit = new Set(); P.iframe = .4;
-      for (let s = 0; s < steps; s++) setTimeout(() => { moveEnt(P, dx, dy); for (const e of G.enemies) if (!e.dead && !hit.has(e) && dist(e, P) < 80 + e.r) { hit.add(e); G.dealToEnemy(e, A * sk.mult, 'phys', { stun: sk.stun, skill: true, kb: 200 }); } G.fx.push({ k: 'after', x: P.x, y: P.y, t: 0, d: .25 }); }, s * 14);
+      for (let s = 0; s < steps; s++) G.defer(() => { moveEnt(P, dx, dy); for (const e of G.enemies) if (!e.dead && !hit.has(e) && dist(e, P) < 80 + e.r) { hit.add(e); G.dealToEnemy(e, A * sk.mult, 'phys', { stun: sk.stun, skill: true, kb: 200 }); } G.fx.push({ k: 'after', x: P.x, y: P.y, t: 0, d: .25 }); }, s * 14);
       break;
     }
-    case 'cone': for (let h = 0; h < 2; h++) setTimeout(() => { G.fx.push({ k: 'slash', x: P.x, y: P.y - 40, a: ang, arc: 2.5, R: 270, t: 0, d: .3, c: h ? '#c79bff' : '#ff5a4a', w: 2 }); G.shake(8); for (const e of G.enemies) { if (e.dead) continue; const da = Math.abs(((Math.atan2(e.y - P.y, e.x - P.x) - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (dist(e, P) < 270 + e.r && da < 1.3) G.dealToEnemy(e, A * sk.mult, h ? 'arts' : 'phys', { skill: true, kb: 220 }); } }, 60 + h * 260); break;
-    case 'flurry': P.iframe = 1.3; for (let h = 0; h < sk.hits; h++) setTimeout(() => { const near = G.enemies.filter(e => !e.dead && e.ready && dist(e, P) < 300).sort((a, b) => dist(a, P) - dist(b, P)); const e = near[h % Math.max(1, Math.min(3, near.length))]; if (!e) return; G.fx.push({ k: 'cut', x: e.x, y: e.y - 50, a: rnd() * 6.28, t: 0, d: .2 }); G.dealToEnemy(e, A * sk.mult, 'phys', { skill: true, noKb: true }); G.shake(2); }, h * 100); break;
-    case 'rain': for (let h = 0; h < 2; h++) setTimeout(() => { for (let s = 0; s < 14; s++) G.fx.push({ k: 'sword', x: P.x + (rnd() - .5) * 480, y: P.y + (rnd() - .5) * 320, t: -rnd() * .2, d: .45 }); G.shake(6); for (const e of G.enemies) if (!e.dead && dist(e, P) < 270 + e.r) G.dealToEnemy(e, A * sk.mult, 'arts', { stun: sk.stun, skill: true, noKb: true }); }, 150 + h * 350); break;
+    case 'cone': for (let h = 0; h < 2; h++) G.defer(() => { G.fx.push({ k: 'slash', x: P.x, y: P.y - 40, a: ang, arc: 2.5, R: 270, t: 0, d: .3, c: h ? '#c79bff' : '#ff5a4a', w: 2 }); G.shake(8); for (const e of G.enemies) { if (e.dead) continue; const da = Math.abs(((Math.atan2(e.y - P.y, e.x - P.x) - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (dist(e, P) < 270 + e.r && da < 1.3) G.dealToEnemy(e, A * sk.mult, h ? 'arts' : 'phys', { skill: true, kb: 220 }); } }, 60 + h * 260); break;
+    case 'flurry': P.iframe = 1.3; for (let h = 0; h < sk.hits; h++) G.defer(() => { const near = G.enemies.filter(e => !e.dead && e.ready && dist(e, P) < 300).sort((a, b) => dist(a, P) - dist(b, P)); const e = near[h % Math.max(1, Math.min(3, near.length))]; if (!e) return; G.fx.push({ k: 'cut', x: e.x, y: e.y - 50, a: rnd() * 6.28, t: 0, d: .2 }); G.dealToEnemy(e, A * sk.mult, 'phys', { skill: true, noKb: true }); G.shake(2); }, h * 100); break;
+    case 'rain': for (let h = 0; h < 2; h++) G.defer(() => { for (let s = 0; s < 14; s++) G.fx.push({ k: 'sword', x: P.x + (rnd() - .5) * 480, y: P.y + (rnd() - .5) * 320, t: -rnd() * .2, d: .45 }); G.shake(6); for (const e of G.enemies) if (!e.dead && dist(e, P) < 270 + e.r) G.dealToEnemy(e, A * sk.mult, 'arts', { stun: sk.stun, skill: true, noKb: true }); }, 150 + h * 350); break;
   }
   G.refreshStats();
 };
@@ -414,7 +435,7 @@ G.interact = () => {
 };
 G.outpostCost = o => { const Z = ZONES[o.zone], n = o.zone; return { gold: 300 + n * 500, mats: { outpost_beacon: 1 + (n > 3 ? 1 : 0), [Z.mat[0]]: 3 + n } }; };
 G.openOutpost = id => { const o = OUTPOSTS.find(x => x.id === id), S = G.S; if (!o || S.wp[id]) return 'done'; const c = G.outpostCost(o); if (S.gold < c.gold || !G.has(c.mats)) return 'poor'; S.gold -= c.gold; G.pay(c.mats); S.wp[id] = 1; G.enemies.forEach(e => { if (!e.boss && Math.hypot(e.x / TILE - o.x, e.y / TILE - o.y) < SAFE_R + 2) { e.gone = true; e.sk?.dispose(); } }); G.sfx('level'); G.fx.push({ k: 'levelup', x: (o.x + .5) * TILE, y: (o.y + .5) * TILE, t: 0, d: 1.4 }); G.msg(`營地開設完成：${o.name}（可傳送，範圍內敵人不會靠近）`, '#7fd4ff'); return 'ok'; };
-G.teleport = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.wp[id]) return; R.resetCamera(); G.P.x = (w.x + .5) * TILE; G.P.y = (w.y + 1.6) * TILE; G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: .8 }); };
+G.teleport = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.wp[id]) return; G.clearActions(); R.resetCamera(); G.P.x = (w.x + .5) * TILE; G.P.y = (w.y + 1.6) * TILE; G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: .8 }); };
 
 // ───────── 委託與主線 ─────────
 G.newBounties = () => {
@@ -463,6 +484,7 @@ G.spawnEnemy = (id, x, y, lv, o = {}) => {
   const E = ENEMIES[id], s = enemyStats(id, lv, o.elite, E.boss);
   const en = { id, E, x, y, hx: x, hy: y, lv, r: E.r * (o.elite ? 1.2 : 1), maxHp: s.hp, hp: s.hp, atk: s.atk, def: s.def, res: s.res, elite: !!o.elite, boss: !!E.boss, pack: o.pack, herd: o.herd, bossIdx: o.bossIdx,
     state: 'idle', cd: rnd() * 1.5, stun: 0, flash: 0, kx: 0, ky: 0, wander: 0, ready: false, dead: false, face: 1, mcd: 4, slowT: 0 };
+  en.style = enemyStyle(E); en.poise = E.boss ? 210 : o.elite ? 140 : en.style.heavy ? 100 : 65;
   if (o.elite) en.affix = pick(['迅捷', '堅韌', '狂暴', '冰霜', '吸血']);
   if (en.affix === '堅韌') { en.maxHp *= 1.6; en.hp = en.maxHp; } if (en.affix === '狂暴') en.atk *= 1.4;
   G.enemies.push(en);
@@ -508,11 +530,14 @@ function updateEnemy(en, dt) {
   const P = G.P, E = en.E;
   if (en.dead) { en.deadT += dt; if (en.deadT > 1.6) { en.gone = true; en.sk?.dispose(); } return; }
   en.flash -= dt; en.slowT -= dt;
+  if (en.pressure > 0 && G.t - en.pressureAt > 3) en.pressure = Math.max(0, en.pressure - dt * 18);
+  if (en.stun > 0 && en.state === 'wind') { en.state = 'recover'; en.recoverT = .45; }
+  if (en.state === 'recover') { en.recoverT -= dt; if (en.recoverT <= 0) en.state = 'idle'; }
   if (en.kx || en.ky) { moveEnt(en, en.kx * dt, en.ky * dt); en.kx *= .82; en.ky *= .82; if (Math.abs(en.kx) + Math.abs(en.ky) < 5) en.kx = en.ky = 0; }
   if (en.stun > 0) { en.stun -= dt; en.sk?.play('Idle'); return; }
   if (!en.ready) return;
   if (en.dashW > 0) { en.dashW -= dt; if (en.dashW <= 0) en.dashT = .38; en.sk?.play('Idle'); return; }
-  if (en.dashT > 0) { en.dashT -= dt; moveEnt(en, Math.cos(en.dashA) * 2100 * dt, Math.sin(en.dashA) * 2100 * dt); if (!en.dashHit && dist(en, P) < en.r + P.r + 30) { en.dashHit = 1; G.hurtPlayer(en.atk * 1.8, 'phys', en); P.slowT = 1.2; } en.sk?.play(['Move_Loop', 'Move', 'Run_Loop', 'Run'], true); return; }
+  if (en.dashT > 0) { en.dashT -= dt; moveEnt(en, Math.cos(en.dashA) * 2100 * dt, Math.sin(en.dashA) * 2100 * dt); if (!en.dashHit && dist(en, P) < en.r + P.r + 30) { en.dashHit = 1; if (G.hurtPlayer(en.atk * 1.8, 'phys', en)) P.slowT = 1.2; } en.sk?.play(['Move_Loop', 'Move', 'Run_Loop', 'Run'], true); return; }
   const sz = inSafe(G, en.x, en.y); if (sz) { const a = Math.atan2(en.y - (sz.y + .5) * TILE, en.x - (sz.x + .5) * TILE); moveEnt(en, Math.cos(a) * 300 * dt, Math.sin(a) * 300 * dt); en.aggro = false; en.hx = (sz.x + .5) * TILE + Math.cos(a) * (SAFE_R + 3) * TILE; en.hy = (sz.y + .5) * TILE + Math.sin(a) * (SAFE_R + 3) * TILE; return; }
   const pSafe = inSafe(G, P.x, P.y);
   const d = dist(en, P), aggroR = en.boss ? 650 : 420;
@@ -525,22 +550,37 @@ function updateEnemy(en, dt) {
   const spd = E.spd * (en.affix === '迅捷' ? 1.5 : 1) * (en.slowT > 0 ? .5 : 1);
   let mvx = 0, mvy = 0;
   if (en.aggro) {
-    if (en.boss && en.mcd <= 0) { bossMech(en); en.mcd = en.E.mech === 'frstar' ? 5 : en.E.mech === 'charge' ? 4.5 : 6; }
+    if (en.boss && en.mcd <= 0 && en.state === 'idle') { bossMech(en); en.mcd = en.E.mech === 'frstar' ? 5 : en.E.mech === 'charge' ? 4.5 : 6; if (en.dashW > 0) return; }
     const reach = E.range || (en.r + P.r + 26);
-    if (d > reach * .92) { mvx = (P.x - en.x) / d; mvy = (P.y - en.y) / d; }
-    else if (E.range && d < reach * .45) { mvx = -(P.x - en.x) / d; mvy = -(P.y - en.y) / d; }
-    if (d <= reach && en.cd <= 0 && en.state !== 'wind') { en.state = 'wind'; en.windT = E.range ? .45 : .5; en.ang = Math.atan2(P.y - en.y, P.x - en.x); en.sk?.play('Attack', false, 1, ['Idle', 'Default']); }
+    if (d > reach * .92) { mvx = (P.x - en.x) / Math.max(1, d); mvy = (P.y - en.y) / Math.max(1, d); }
+    else if (E.range && d < reach * .45) { mvx = -(P.x - en.x) / Math.max(1, d); mvy = -(P.y - en.y) / Math.max(1, d); }
+    if (en.style.flank && en.cd > .2 && d > reach && d < 260) { const side = Math.sin(en.hx) >= 0 ? 1 : -1, dx = mvx, dy = mvy; mvx += -dy * .7 * side; mvy += dx * .7 * side; }
+    if (E.range && d > reach * .45 && d < reach && en.cd > .2) { const a = Math.atan2(P.y - en.y, P.x - en.x) + Math.PI / 2, side = Math.sin(en.hx) >= 0 ? 1 : -1; mvx = Math.cos(a) * .55 * side; mvy = Math.sin(a) * .55 * side; }
+    if (d <= reach && en.cd <= 0 && en.state === 'idle') {
+      en.state = 'wind'; en.windT = en.windMax = en.style.wind; en.ang = Math.atan2(P.y - en.y, P.x - en.x);
+      en.targetX = P.x; en.targetY = P.y; en.sk?.play('Attack', false, 1, ['Idle', 'Default']);
+    }
   } else if (leash > 30 && en.wander <= 0) { mvx = (en.hx - en.x) / leash; mvy = (en.hy - en.y) / leash; }
   else { en.wander -= dt; if (en.wander < -2.5) { en.wander = 1 + rnd() * 1.2; en.wa = rnd() * 6.28; } if (en.wander > 0) { mvx = Math.cos(en.wa) * .4; mvy = Math.sin(en.wa) * .4; } }
   if (en.state === 'wind') {
     en.windT -= dt;
     if (en.windT <= 0) {
-      en.state = 'idle'; en.cd = (E.fast ? .9 : 1.6) + rnd() * .6;
-      if (E.range) {
-        const a = Math.atan2(P.y - en.y, P.x - en.x), sp = E.t === 'caster' ? 420 : 560;
-        G.projs.push({ own: 'e', src: en, x: en.x, y: en.y - 50, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: E.range / sp + .3, dmg: en.atk, type: E.t === 'caster' ? 'arts' : 'phys', r: 9, c: E.proj, aoe: E.aoe, slow: E.slow || en.affix === '冰霜' });
-      } else if (d < en.r + P.r + 46) { G.hurtPlayer(en.atk, 'phys', en); if (en.affix === '吸血') en.hp = Math.min(en.maxHp, en.hp + en.atk); if (en.affix === '冰霜') G.P.slowT = 1.5; }
+      en.state = 'recover'; en.recoverT = en.style.recovery; en.cd = en.recoverT + (E.fast ? .55 : .9) + rnd() * .3;
+      if (!en.aggro || P.dead || pSafe) return;
+      if (en.style.caster || E.aoe) {
+        G.tele.push({ x: en.targetX, y: en.targetY, R: E.aoe || 82, t: 0, d: .6, dmg: en.atk, type: en.style.caster ? 'arts' : 'phys', c: en.style.caster ? '180,100,255' : '255,150,60', src: en, slow: E.slow });
+      } else if (E.range) {
+        const sp = 500, shots = en.elite ? 3 : 1;
+        for (let i = 0; i < shots; i++) { const a = en.ang + (i - (shots - 1) / 2) * .2;
+          G.projs.push({ own: 'e', src: en, x: en.x, y: en.y - 50, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: E.range / sp + .4, dmg: en.atk, type: 'phys', r: 9, c: E.proj, slow: E.slow || en.affix === '冰霜' });
+        }
+      } else if (inArc(en, P, en.ang, en.r + P.r + 46, en.style.arc)) {
+        const hit = G.hurtPlayer(en.atk * (en.style.heavy ? 1.2 : 1), 'phys', en);
+        if (hit && en.affix === '吸血') en.hp = Math.min(en.maxHp, en.hp + en.atk);
+        if (hit && en.affix === '冰霜') P.slowT = 1.5;
+      }
     }
+  } else if (en.state === 'recover') { en.sk?.play(['Idle', 'Default']);
   } else if (mvx || mvy) {
     // 敵人互相推開
     for (const o of G.enemies) { if (o === en || o.dead) continue; const dd = dist(o, en); if (dd < en.r + o.r && dd > 0) { mvx += (en.x - o.x) / dd * .6; mvy += (en.y - o.y) / dd * .6; } }
@@ -712,12 +752,15 @@ G.step = dt => {
     const ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iy = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), ax = R.camAxes();
     const mx = ax.rx * ix + ax.fx * iy, my = ax.ry * ix + ax.fy * iy;
     if (P.dodgeT > 0) { P.dodgeT -= dt; moveEnt(P, P.dvx * dt, P.dvy * dt); G.fx.push({ k: 'after', x: P.x, y: P.y, t: 0, d: .2 }); }
-    else if ((mx || my) && P.act <= 0) {
-      const l = Math.hypot(mx, my); const sp = st.move * (P.slowT > 0 ? .55 : 1) * (mouse.down ? .55 : 1);
-      moveEnt(P, mx / l * sp * dt, my / l * sp * dt); P.ang = Math.atan2(my, mx); P.moving = true;
+    else if (mx || my) {
+      const l = Math.hypot(mx, my); const sp = st.move * (P.slowT > 0 ? .55 : 1) * (P.act > 0 ? .45 : mouse.down ? .8 : 1);
+      moveEnt(P, mx / l * sp * dt, my / l * sp * dt); if (P.act <= 0 && !mouse.down) P.ang = Math.atan2(my, mx); P.moving = true;
     } else P.moving = false;
     if (mouse.down && !G.ui?.blocking) G.attack();
   }
+  const actions = G.actions; G.actions = [];
+  const pending = drainActions(actions, G.t, a => !P.dead && a.op === G.S.op && a.epoch === (G.actionEpoch || 0) && (a.serial === null || a.serial === P.attackSerial));
+  G.actions.push(...pending);
   // 精靈切換：移動時用基建小人（有走路動畫），戰鬥時用戰鬥模型
   if (P.battle && P.walk) {
     const walk = P.moving && P.act <= 0 && !P.dead && !mouse.down;
@@ -731,16 +774,16 @@ G.step = dt => {
   for (const p of G.projs) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
     if (solid(G.world, p.x, p.y + 50) && p.own === 'e') p.life = 0;
-    if (p.own === 'p') { for (const e of G.enemies) { if (e.dead || !e.ready || p.hit.has(e)) continue; if (Math.hypot(e.x - p.x, e.y - 50 - p.y) < e.r + p.r + 10) { p.hit.add(e); G.dealToEnemy(e, p.dmg, p.type, { kb: 80 }); G.fx.push({ k: 'pop', x: p.x, y: p.y, t: 0, d: .25, c: p.c }); if (p.pierce-- <= 0) { p.life = 0; break; } } } }
+    if (p.own === 'p') { for (const e of G.enemies) { if (e.dead || !e.ready || p.hit.has(e)) continue; if (Math.hypot(e.x - p.x, e.y - 50 - p.y) < e.r + p.r + 10) { p.hit.add(e); G.dealToEnemy(e, p.dmg, p.type, { kb: 80, impact: p.impact }); G.fx.push({ k: 'pop', x: p.x, y: p.y, t: 0, d: .25, c: p.c }); if (p.pierce-- <= 0) { p.life = 0; break; } } } }
     else if (!P.dead && Math.hypot(P.x - p.x, P.y - 50 - p.y) < P.r + p.r + 6) {
       p.life = 0; if (p.aoe) G.tele.push({ x: P.x, y: P.y, R: p.aoe, t: .55, d: .6, dmg: p.dmg * .8, type: 'arts', c: '255,110,40', src: p.src });
-      else { G.hurtPlayer(p.dmg, p.type, p.src); if (p.slow) P.slowT = 1.5; }
+      else { const hit = G.hurtPlayer(p.dmg, p.type, p.src); if (hit && p.slow) P.slowT = 1.5; }
       G.fx.push({ k: 'pop', x: p.x, y: p.y, t: 0, d: .25, c: p.c });
     }
   }
   G.projs = G.projs.filter(p => p.life > 0);
   // 地面預警
-  for (const t of G.tele) { t.t += dt; if (t.t >= t.d && !t.done) { t.done = true; G.fx.push({ k: 'ring', x: t.x, y: t.y, R: t.R, t: 0, d: .35, c: `rgb(${t.c})` }); if (t.dmg > 0 && dist(t, P) < t.R + P.r * .5) { G.hurtPlayer(t.dmg, t.type, t.src); if (t.slow) P.slowT = 2; } } }
+  for (const t of G.tele) { t.t += dt; if (t.t >= t.d && !t.done) { t.done = true; G.fx.push({ k: 'ring', x: t.x, y: t.y, R: t.R, t: 0, d: .35, c: `rgb(${t.c})` }); if (t.dmg > 0 && dist(t, P) < t.R + P.r * .5) { const hit = G.hurtPlayer(t.dmg, t.type, t.src); if (hit && t.slow) P.slowT = 2; } } }
   G.tele = G.tele.filter(t => t.t < t.d + .05);
   // 掉落物
   for (const d of G.drops) {
