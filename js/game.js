@@ -570,13 +570,13 @@ function managePacks(dt) {
     const s = G.packState[i]; const px = (pk.x + .5) * TILE, py = (pk.y + .5) * TILE; const d = Math.hypot(px - P.x, py - P.y);
     if (s.alive) {
       const mine = G.enemies.filter(e => e.pack === i);
-      if (!mine.some(e => !e.dead)) { s.alive = false; s.cd = 50 + rnd() * 30; }
+      if (!mine.some(e => !e.dead)) { s.alive = false; s.cd = 90 + rnd() * 40; }
       else if (d > 2300 && !mine.some(e => e.aggro)) { mine.forEach(e => { e.gone = true; e.sk?.dispose(); }); s.alive = false; s.cd = 0; }
     } else {
       s.cd -= dt;
-      if (s.cd <= 0 && d < 1500 && d > 700 && G.enemies.length < 52) {
+      if (s.cd <= 0 && d < 1500 && d > 700 && G.enemies.length < 36) {
         s.alive = true; const Z = ZONES[pk.z];
-        const n = pk.elite ? 3 : 3 + Math.floor(rnd() * 3);
+        const n = pk.elite ? 2 : 2 + Math.floor(rnd() * 3);
         if (pk.elite) G.spawnEnemy(pick(Z.elite), px, py, pk.lv + 1, { elite: true, pack: i });
         for (let k = 0; k < n; k++) G.spawnEnemy(pick(Z.pool), px + (rnd() - .5) * 180, py + (rnd() - .5) * 140, pk.lv + (rnd() < .3 ? 1 : 0), { pack: i });
       }

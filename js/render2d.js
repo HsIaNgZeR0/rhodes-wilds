@@ -5,6 +5,7 @@ import { Ground, drawObj, hash, W, H, WAYPOINTS, PLOTS } from './world.js';
 import * as World from './world.js';
 const OUTPOSTS = World.OUTPOSTS || [];
 import { SpineAtlas } from './spine2d.js';
+import { drawProp } from './props2d.js';
 
 export const R = { cam: { x: 0, y: 0, shake: 0, zoom: .9, angle: 43 }, locked: false };
 let G, canvas, ctx, vw, vh, dpr, ground, ox = 0, oy = 0, zoom = .9;
@@ -47,8 +48,9 @@ function label(text, x, y, color = '#dce7e8', size = 12) {
 
 // 新地區沿用共用的平面布景形狀，造型在首次可見時快取。
 function propArt(o) {
-  const key = `${o.k}:${Math.floor(o.v * 3)}:${o.z}:${o.collapsed ? 1 : 0}:${o.k === 'tower' ? Math.floor(o.hgt / 3.2) : 0}`;
+  const key = `${o.k}:${Math.floor(o.v * 3)}:${o.z}:${o.big ? 1 : 0}:${Math.round(o.hgt || 0)}:${o.collapsed ? 1 : 0}:${o.k === 'tower' ? Math.floor(o.hgt / 3.2) : 0}`;
   if (art.has(key)) return art.get(key);
+  const custom = drawProp(o); if (custom) { art.set(key, custom); return custom; }
   const c = document.createElement('canvas'); c.width = o.k === 'tower' ? 640 : 420; c.height = o.k === 'tower' ? 1100 : 440; const g = c.getContext('2d');
   const x = c.width / 2, foot = c.height - 38, k = o.k, snow = o.z === 3;
   const box = (w, h, depth, color) => {
@@ -93,11 +95,12 @@ function prop(o) {
   const [x, y] = coord((o.x + .5) * TILE, (o.y + .5) * TILE);
   ctx.save(); ctx.translate(x, y); ctx.scale(zoom, zoom);
   // 站在高物件背後時僅淡化遮住玩家的部分，腳底排序仍保留。
-  const tall = o.k === 'tower', halfWidth = tall ? 240 : 100, coverDepth = tall ? Math.min(830, (o.hgt || 8) * TILE) / SQUASH + 180 : 210;
+  const a = originalArt.has(o.k) ? null : propArt(o), big = !!a?.hgt && a.hgt > 260;
+  const tall = o.k === 'tower' || big, halfWidth = o.k === 'tower' ? 240 : big ? Math.max(110, a.width / 2 - 30) : 100, coverDepth = o.k === 'tower' ? Math.min(830, (o.hgt || 8) * TILE) / SQUASH + 180 : big ? a.hgt / SQUASH : 210;
   const fade = o.y * TILE > G.P.y && Math.abs((o.x + .5) * TILE - G.P.x) < halfWidth && ((o.y + .5) * TILE - G.P.y) < coverDepth;
   if (fade && !['grass','flower','debris','drift','rubble','rock'].includes(o.k)) ctx.globalAlpha = .38;
   if (originalArt.has(o.k)) drawObj(ctx, o, 0, 0, G.t);
-  else { const a = propArt(o); ctx.drawImage(a.canvas, -a.width / 2, -a.foot); }
+  else ctx.drawImage(a.canvas, -a.width / 2, -a.foot);
   ctx.restore();
 }
 
@@ -150,7 +153,7 @@ R.render = () => {
   for (const tele of G.tele) { ctx.save(); ctx.globalAlpha = .12 + .22 * Math.min(1, tele.t / tele.d); groundRing(tele.x, tele.y, tele.R, `rgb(${tele.c})`, 2, true); ctx.globalAlpha = .85; groundRing(tele.x, tele.y, tele.R, `rgb(${tele.c})`); ctx.restore(); }
   const queue = [];
   const minX = Math.floor((R.cam.x - 300) / BUCKET), maxX = Math.floor((R.cam.x + vw / zoom + 300) / BUCKET), minY = Math.floor((R.cam.y - 250) / BUCKET), maxY = Math.floor((R.cam.y + vh / (zoom * SQUASH) + 1200) / BUCKET);
-  for (let by = minY; by <= maxY; by++) for (let bx = minX; bx <= maxX; bx++) for (const o of buckets.get(`${bx},${by}`) || []) { const [x, y] = coord((o.x + .5) * TILE, (o.y + .5) * TILE); if (visible(x, y, o.k === 'tower' ? 900 : 400)) queue.push({ y: (o.y + .5) * TILE, draw: () => prop(o) }); }
+  for (let by = minY; by <= maxY; by++) for (let bx = minX; bx <= maxX; bx++) for (const o of buckets.get(`${bx},${by}`) || []) { const [x, y] = coord((o.x + .5) * TILE, (o.y + .5) * TILE); if (visible(x, y, o.deco ? 300 : 1000)) queue.push({ y: (o.y + .5) * TILE, draw: () => prop(o) }); }
   const addActor = (e, slot, player = false) => queue.push({ y: e.y, draw: () => actor(e, slot, player) });
   for (const e of G.enemies) if (!e.gone) addActor(e, e.sk);
   for (const n of G.npcs || []) addActor(n, n.sk);

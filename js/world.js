@@ -150,6 +150,7 @@ export function genWorld(seed = 20261206) {
       else if (r < .07) deco('drift', x, y);
     } else if (z === 4) {   // 維多利亞：紅磚工廠、蒸汽管線、煤氣燈、霧
       if (dens > .58 && r < .05) put('brick', x, y, 2, { hgt: 2 + rnd() * 3 });
+      else if (r < .004) put('chimney', x, y);
       else if (r < .012) put('pipe', x, y, 0, { a: rnd() < .5 ? 0 : 1 });
       else if (r < .018) put('gaslamp', x, y);
       else if (r < .024) put('container', x, y);
@@ -158,6 +159,7 @@ export function genWorld(seed = 20261206) {
       else if (r < .08) deco('barrel', x, y);
     } else if (z === 5) {   // 卡西米爾：騎士營帳、競技旗、木柵、零星樹
       if (dens > .65 && r < .04) put('pavilion', x, y, 1);
+      else if (r < .003) put('billboard', x, y, 1);
       else if (r < .01) put('tree', x, y);
       else if (r < .016) put('kbanner', x, y);
       else if (r < .022) put('hay', x, y);
@@ -167,6 +169,7 @@ export function genWorld(seed = 20261206) {
       else if (r < .1) deco('flower', x, y);
     } else if (z === 6) {   // 伊比利亞：黑礁、海嗣增生、沉船、漁村殘骸
       if (dens > .6 && r < .05) put('coral', x, y);
+      else if (r < .0018) put('church', x, y, 2);
       else if (r < .016) put('blackrock', x, y);
       else if (r < .02) put('wreck', x, y, 2);
       else if (r < .026) put('hut', x, y, 1);
@@ -174,6 +177,7 @@ export function genWorld(seed = 20261206) {
       else if (r < .08) deco('pebble', x, y);
     } else if (z === 7) {   // 大炎：喀斯特石柱、松、樓閣、燈籠
       if (dens > .62 && r < .06) put('karst', x, y, 1);
+      else if (r < .002) put('paifang', x, y, 1);
       else if (r < .014) put('ypine', x, y);
       else if (r < .018) put('lantern', x, y);
       else if (r < .022) put('pagoda', x, y, 2);
@@ -182,7 +186,7 @@ export function genWorld(seed = 20261206) {
     }
   }
   // 伊比利亞燈塔、大炎樓閣（地標）
-  put('lighthouse', 64, 232, 2); put('pagoda', 30, 176, 2, { big: 1 }); put('pagoda', 14, 200, 2, { big: 1 });
+  for (let k = 0; k < 400 && !put('lighthouse', 64 + (k % 20) - 10, 232 - Math.floor(k / 20) * 2, 2); k++); put('pagoda', 30, 176, 2, { big: 1 }); put('pagoda', 14, 200, 2, { big: 1 });
   // 凍原鐵路（裝飾）與廢棄車廂
   for (let x = 153; x < W - 2; x++) { const y = 58 + Math.round(Math.sin(x * .05) * 3); objs.push({ k: 'rail', x, y, z: 3, v: rnd(), deco: 1 }); road[idx(x, y)] = Math.max(road[idx(x, y)], .35); if (x % 17 === 0 && !isReserved(x, y - 2)) put('traincar', x, y - 2, 1); }
   // 營地：羅德島帳篷、補給、營火、旗幟、登陸艦船體
@@ -199,10 +203,10 @@ export function genWorld(seed = 20261206) {
   // 出怪點、獸群、補給箱
   const lvAt = (x, y, z) => { const Z = ZONES[z]; const t = z === 1 ? Math.min(1, Math.hypot(x - CAMP.x, y - CAMP.y) / 70) : z === 2 ? (x - 78) / 74 : z === 3 ? (x - 152) / 66 : z === 4 ? (y - 141) / 100 : z === 5 ? (165 - x) / 55 : z === 6 ? (110 - x) / 55 : (55 - x) / 55; return Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * Math.max(0, Math.min(1, t))); };
   const packs = [], herds = [], chests = [];
-  for (let i = 0; i < 9000 && packs.length < 330; i++) {
+  for (let i = 0; i < 9000 && packs.length < 250; i++) {
     const x = 3 + Math.floor(rnd() * (W - 6)), y = 3 + Math.floor(rnd() * (H - 6));
     const z = zone[idx(x, y)]; if (!z || !free(x, y, 1) || isReserved(x, y) || Math.hypot(x - CAMP.x, y - CAMP.y) < 18) continue;
-    if (packs.some(p => Math.hypot(p.x - x, p.y - y) < 8)) continue;
+    if (packs.some(p => Math.hypot(p.x - x, p.y - y) < 10)) continue;
     packs.push({ x, y, z, lv: lvAt(x, y, z), elite: rnd() < .14 });
   }
   for (let i = 0; i < 6000 && herds.length < 120; i++) {
@@ -263,7 +267,7 @@ export class Ground {
     const pts = w.roadPts.filter(p => p.x > x0 - 3 && p.x < x0 + CH + 3 && p.y > y0 - 3 && p.y < y0 + CH + 3);
     for (const p of pts) {
       const z = w.zone[Math.floor(p.y) * W + Math.floor(p.x)] || 0;
-      const col = z === 2 ? 'rgba(52,52,56,.55)' : z === 3 ? 'rgba(170,180,195,.45)' : 'rgba(150,120,80,.45)';
+      const col = z === 2 ? 'rgba(52,52,56,.55)' : z === 3 ? 'rgba(170,180,195,.45)' : z === 4 ? 'rgba(62,58,56,.6)' : z === 5 ? 'rgba(176,146,96,.5)' : z === 6 ? 'rgba(196,186,160,.4)' : z === 7 ? 'rgba(160,156,140,.55)' : 'rgba(150,120,80,.45)';
       const px = (p.x - x0 + .5) * TILE, py = (p.y - y0 + .5) * TILE;
       const gr = g.createRadialGradient(px, py, 0, px, py, TILE * 1.5);
       gr.addColorStop(0, col); gr.addColorStop(.7, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -278,6 +282,10 @@ export class Ground {
         const h = hash(x, y, 20 + i), qx = px + hash(x, y, 30 + i) * TILE, qy = py + hash(x, y, 40 + i) * TILE;
         if (z === 1 || z === 0) { g.strokeStyle = `rgba(${h > .5 ? '40,60,20' : '170,190,110'},.35)`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(qx, qy); g.lineTo(qx + (h - .5) * 5, qy - 6 - h * 5); g.stroke(); }
         else if (z === 2) { if (h > .8) { g.strokeStyle = 'rgba(25,25,28,.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(qx, qy); g.lineTo(qx + 14 * (h - .9) * 10, qy + 8); g.lineTo(qx + 20, qy + 3); g.stroke(); } else if (h < .1) { g.fillStyle = 'rgba(30,30,30,.25)'; g.beginPath(); g.ellipse(qx, qy, 10, 6, 0, 0, 7); g.fill(); } }
+        else if (z === 4) { if (h > .75) { g.fillStyle = 'rgba(40,40,38,.3)'; g.fillRect(qx, qy, 10, 6); } else if (h < .08) { g.fillStyle = 'rgba(20,22,26,.35)'; g.beginPath(); g.ellipse(qx, qy, 16, 6, 0, 0, 7); g.fill(); } }
+        else if (z === 5) { g.strokeStyle = `rgba(${h > .5 ? '60,90,30' : '190,200,110'},.4)`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(qx, qy); g.lineTo(qx + (h - .5) * 6, qy - 8 - h * 6); g.stroke(); if (h > .94) { g.fillStyle = ['#e8d050', '#e06a6a', '#f0f0f0'][i % 3]; g.fillRect(qx, qy - 2, 3, 3); } }
+        else if (z === 6) { if (h > .8) { g.fillStyle = 'rgba(220,214,196,.5)'; g.beginPath(); g.ellipse(qx, qy, 3, 2, 0, 0, 7); g.fill(); } else if (h < .1) { g.fillStyle = 'rgba(30,50,60,.35)'; g.beginPath(); g.ellipse(qx, qy, 18, 7, 0, 0, 7); g.fill(); } else if (h < .14) { g.fillStyle = 'rgba(160,40,60,.4)'; g.fillRect(qx, qy, 3, 3); } }
+        else if (z === 7) { if (h > .6) { g.strokeStyle = `rgba(${h > .8 ? '50,70,40' : '120,140,80'},.4)`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(qx, qy); g.lineTo(qx + (h - .7) * 8, qy - 7); g.stroke(); } else if (h < .06) { g.fillStyle = 'rgba(40,40,36,.25)'; g.beginPath(); g.ellipse(qx, qy, 12, 5, 0, 0, 7); g.fill(); } }
         else if (z === 3) { if (h > .7) { g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(qx, qy, 2, 2); } else if (h < .12) { g.fillStyle = 'rgba(150,170,195,.25)'; g.beginPath(); g.ellipse(qx, qy, 14, 5, 0, 0, 7); g.fill(); } }
       }
     }
@@ -295,7 +303,7 @@ export class Ground {
 }
 function drawWater(g, px, py, z, w, x, y) {
   const ice = z === 3;
-  g.fillStyle = ice ? '#9fc6de' : '#2f5d74'; g.fillRect(px, py, TILE, TILE);
+  g.fillStyle = ice ? '#9fc6de' : z === 6 ? '#1f3a46' : z === 7 ? '#4a8a7a' : z === 4 ? '#3a4a4c' : '#2f5d74'; g.fillRect(px, py, TILE, TILE);
   // 岸邊：鄰格非水則畫淺色邊
   const edge = (dx, dy) => w.block[(y + dy) * W + x + dx] !== 2;
   g.fillStyle = ice ? 'rgba(235,245,255,.7)' : 'rgba(190,175,120,.6)';
