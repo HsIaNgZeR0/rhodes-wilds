@@ -1,8 +1,8 @@
 // 介面：HUD、背包、裝備、天賦、技能、地圖、委託、營地 NPC
 import { G } from './game.js';
-import { OPS, OP_IDS, ZONES, RAR, MATS, CONSUM, AFFIX, LEGEND, TREES, KEY_REQ, STAT_NAME, STAT_GLYPH, SLOTS, ELITE_REQ, SKILL_LV, xpNeed, IC, ENEMIES } from './data.js';
+import { OPS, OP_IDS, ZONES, RAR, MATS, CONSUM, AFFIX, LEGEND, TREES, KEY_REQ, STAT_NAME, STAT_GLYPH, SLOTS, SLOT_NAME, BASE_ICON, ELITE_REQ, SKILL_LV, xpNeed, IC, ENEMIES } from './data.js';
 import { iconOf as rawIcon, iconId } from './icons.js';
-import { WAYPOINTS, BOSSES, W, H, PLOTS } from './world.js';
+import { WAYPOINTS, BOSSES, W, H, PLOTS, OUTPOSTS, SAFE_R } from './world.js';
 import { CROPS, FOODS, ANIMALS, SELL } from './data.js';
 import { campPanel, campAction } from './camp.js';
 import { mountMap } from './mapview.js';
@@ -11,20 +11,20 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : Math.floor(n) + '';
 const UI = G.ui = { cur: null, blocking: false };
-UI.iconOf = (base, it) => base.icon ? IC(base.icon) : rawIcon({ svg: base.svg, c: RAR[it?.rar ?? 0].c });
+UI.iconOf = (base, it) => (base.icon || BASE_ICON[base.name]) ? IC(base.icon || BASE_ICON[base.name]) : rawIcon({ svg: base.svg, c: RAR[it?.rar ?? 0].c });
 UI.iconId = iconId;
 const itemName = it => `${it.name}${it.plus ? ` +${it.plus}` : ''}`;
-const statLine = (k, v) => { const A = AFFIX[k]; const name = { atk: '攻擊力', hp: '生命上限', def: '防禦力', res: '法術抗性', crit: '暴擊率', aspd: '攻擊速度', sp: '技力回復', move: '移動速度', critDmg: '暴擊傷害' }[k] || A?.n || k; const pct = ['crit', 'sp', 'move', 'critDmg'].includes(k); return `${name} ${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}${pct ? '%' : ''}`; };
+const statLine = (k, v) => { const A = AFFIX[k]; const name = { atk: '攻擊力', hp: '生命上限', def: '防禦力', res: '法術抗性', crit: '暴擊率', aspd: '攻擊速度', sp: '技力回復', move: '移動速度', critDmg: '暴擊傷害' }[k] || A?.n || k; const pct = ['crit', 'sp', 'move', 'critDmg', 'physP', 'artsP', 'physPen', 'dr', 'cdr', 'healIn'].includes(k); return `${name} ${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}${pct ? '%' : ''}`; };
 
 // ───────── 物品提示 ─────────
 function tipHtml(it, cmp = true) {
   const b = G.base(it), r = RAR[it.rar], mult = 1 + it.plus * .08;
-  let h = `<div class="tt-head" style="--rc:${r.c}"><img src="${UI.iconOf(b, it)}"><div><div class="tt-name" style="color:${r.c}">${esc(itemName(it))}</div><div class="tt-sub">${r.name} · ${SLOTS.find(s => s[0] === it.slot)[1]} · 物品等級 ${it.ilvl}</div></div></div>`;
+  let h = `<div class="tt-head" style="--rc:${r.c}"><img src="${UI.iconOf(b, it)}"><div><div class="tt-name" style="color:${r.c}">${esc(itemName(it))}</div><div class="tt-sub">${r.name} · ${SLOT_NAME[it.slot] || it.slot} · 物品等級 ${it.ilvl}</div></div></div>`;
   h += `<div class="tt-main">${Object.entries(it.main).map(([k, v]) => `<div>${statLine(k, v * (k === 'move' ? 1 : mult))}</div>`).join('')}</div>`;
   if (it.aff.length) h += `<div class="tt-aff">${it.aff.map(([k, v]) => `<div>◆ ${AFFIX[k].n} ${AFFIX[k].f(v)}</div>`).join('')}</div>`;
   if (it.leg) h += `<div class="tt-leg">★ ${LEGEND.find(l => l.id === it.leg).t}</div>`;
   h += `<div class="tt-foot">評分 ${G.itemScore(it)}　售價 ${G.sellPrice(it)} 龍門幣${it.lock ? '　🔒 已鎖定' : ''}</div>`;
-  const eq = G.S.equip[it.slot];
+  const eq = G.eqOf(it);
   if (cmp && eq && eq !== it) { const d = G.itemScore(it) - G.itemScore(eq); h += `<div class="tt-cmp ${d >= 0 ? 'up' : 'down'}">對比已裝備：${d >= 0 ? '▲ +' : '▼ '}${d}</div>`; }
   return h;
 }
@@ -126,7 +126,14 @@ UI.onKey = (k, e) => {
   if (UI.cur && !['1', '2', '3', '4', ' ', 'q', 'e', 'r', 'w', 'a', 's', 'd'].includes(k)) return false;
   return !!UI.cur && G.paused;
 };
-function rerender() { if (UI.cur) render(); }
+function outpostPanel(head, id) {
+  const o = OUTPOSTS.find(x => x.id === id); if (!o) return head('前哨營地');
+  const c = G.outpostCost(o), S = G.S;
+  const row = (icon, name, have, need) => `<div class="opc ${have >= need ? 'ok' : 'no'}"><img src="${IC(icon)}" onerror="this.style.visibility='hidden'"><span>${name}</span><b>${have} / ${need}</b></div>`;
+  const rows = [`<div class="opc ${S.gold >= c.gold ? 'ok' : 'no'}"><img src="${IC('GOLD')}" onerror="this.style.visibility='hidden'"><span>龍門幣</span><b>${S.gold} / ${c.gold}</b></div>`, ...Object.entries(c.mats).map(([k, n]) => row(k, MATS[k]?.name || k, S.stack[k] || 0, n))].join('');
+  const ok = S.gold >= c.gold && G.has(c.mats);
+  return head(o.name, '前哨營地遺址') + `<div class="oppanel"><p>在這裡架設羅德島前哨營地。開設後：</p><ul><li>可從地圖傳送到此處</li><li>營地半徑 ${SAFE_R} 格內敵人不會刷新、無法靠近</li><li>待在營地範圍內不會受到傷害</li></ul><h4>所需物資</h4>${rows}<button class="btn big" data-act="openop" data-id="${o.id}" ${ok ? '' : 'disabled'}>開設營地</button></div>`;
+}function rerender() { if (UI.cur) render(); }
 UI.rerender = rerender;
 let sel = null, shopMode = false;
 function render() {
@@ -141,18 +148,21 @@ function render() {
   else if (n === 'quest') h = questPanel(head, true);
   else if (n === 'help') h = helpPanel(head);
   else if (n === 'home') h = homePanel(head);
+  else if (n.startsWith('outpost_')) h = outpostPanel(head, n.slice(8));
   UI.destroyMap?.(); UI.destroyMap = null;
   modal.innerHTML = `<div class="panel p-${n}">${h}</div>`;
   if (n === 'map') drawBigMap();
 }
 // 背包＋裝備（傑西卡＝商店、年＝鍛造 共用此面板）
+// 其他幹員有裝備時，可一鍵把裝備搬到目前幹員的空欄
+function copyOps() { const S = G.S, others = Object.entries(S.equips || {}).filter(([op, e]) => op !== S.op && OPS[op] && Object.values(e || {}).some(Boolean)); return others.length ? `<div class="copyeq">從其他幹員搬裝備：${others.map(([op]) => `<button data-act="copyeq" data-from="${op}"><img src="${IC(op)}">${OPS[op].name}</button>`).join('')}</div>` : ''; }
 function bagPanel(n, head) {
   const S = G.S, st = G.st;
   const forge = n === 'npc_nian', shop = n === 'npc_jesica';
   let title = forge ? head('年的鍛造台', '「要打得好用，就得敲得夠狠。」強化、分解與重鑄') : shop ? head('軍需處 · 傑西卡', '買賣裝備（右鍵直接出售）') : head('背包與裝備', '右鍵裝備／左鍵查看');
   const eq = SLOTS.map(([s, nm]) => { const it = S.equip[s]; return `<div class="eq-slot ${it ? 'r' + it.rar : ''}" data-eq="${s}" ${it ? `data-tip="item:${it.uid}"` : ''}>${it ? `<img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}` : `<span>${nm}</span>`}</div>`; }).join('');
-  const stats = [['生命上限', st.maxHp], ['攻擊力', st.atk], ['防禦力', st.def], ['法術抗性', st.res], ['暴擊率', st.crit.toFixed(1) + '%'], ['暴擊傷害', Math.round(st.critDmg) + '%'], ['攻擊間隔', st.interval.toFixed(2) + 's'], ['移動速度', Math.round(st.move)], ['技力回復', st.spRegen.toFixed(1) + '/s'], ['生命竊取', st.leech.toFixed(1) + '%'], ['稀有掉落', '+' + Math.round(st.mf) + '%'], ['龍門幣掉落', '+' + Math.round(st.gold) + '%']];
-  const bag = S.bag.map(it => `<div class="cell r${it.rar} ${sel === it.uid ? 'sel' : ''}" data-item="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}${G.S.equip[it.slot] && G.itemScore(it) > G.itemScore(G.S.equip[it.slot]) ? '<i class="up">▲</i>' : !G.S.equip[it.slot] ? '<i class="up">▲</i>' : ''}</div>`).join('') + Array(Math.max(0, G.BAG_MAX - S.bag.length)).fill('<div class="cell empty"></div>').join('');
+  const stats = [['生命上限', st.maxHp], ['攻擊力', st.atk], ['防禦力', st.def], ['法術抗性', st.res], ['暴擊率', st.crit.toFixed(1) + '%'], ['暴擊傷害', Math.round(st.critDmg) + '%'], ['攻擊間隔', st.interval.toFixed(2) + 's'], ['移動速度', Math.round(st.move)], ['技力回復', st.spRegen.toFixed(1) + '/s'], ['生命竊取', st.leech.toFixed(1) + '%'], ['物理強度', '+' + st.physP.toFixed(1) + '%'], ['法術強度', '+' + st.artsP.toFixed(1) + '%'], ['物理穿透', st.physPen.toFixed(1) + '%'], ['法術穿透', Math.round(st.artsPen)], ['傷害減免', st.dr.toFixed(1) + '%'], ['冷卻縮減', st.cdr.toFixed(1) + '%'], ['受到治療', '+' + Math.round(st.healIn) + '%'], ['稀有掉落', '+' + Math.round(st.mf) + '%'], ['龍門幣掉落', '+' + Math.round(st.gold) + '%']];
+  const bag = S.bag.map(it => `<div class="cell r${it.rar} ${sel === it.uid ? 'sel' : ''}" data-item="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}${!G.eqOf(it) || G.itemScore(it) > G.itemScore(G.eqOf(it)) ? '<i class="up">▲</i>' : ''}</div>`).join('') + Array(Math.max(0, G.BAG_MAX - S.bag.length)).fill('<div class="cell empty"></div>').join('');
   const stacks = Object.entries(S.stack).filter(([k, v]) => v > 0).sort((a, b) => (CONSUM[a[0]] ? 0 : 1) - (CONSUM[b[0]] ? 0 : 1)).map(([k, v]) => `<div class="cell st" data-stack="${k}" data-tip="stack:${k}"><img src="${iconId(k)}"><span class="n">${v}</span></div>`).join('');
   let side = '';
   const it = S.bag.find(x => x.uid === sel) || Object.values(S.equip).find(x => x?.uid === sel);
@@ -161,7 +171,7 @@ function bagPanel(n, head) {
   else if (it) side = `<div class="detail">${tipHtml(it)}<div class="btns">${S.bag.includes(it) ? `<button data-act="equip">裝備</button><button data-act="lock">${it.lock ? '解鎖' : '鎖定'}</button><button data-act="salv" class="warn">分解</button>` : `<button data-act="unequip">卸下</button>`}</div></div>`;
   else side = `<div class="stats">${stats.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="power">戰力 <b>${st.power}</b></div>`;
   const tools = `<div class="bagtools"><span>${S.bag.length}/${G.BAG_MAX}</span><button data-act="sort">整理</button><button data-act="salvall" class="warn" title="分解所有未鎖定、未比目前更好的普通／精良裝備">分解低階</button>${shop ? '<button data-act="sellall" class="warn">出售低階</button>' : ''}</div>`;
-  return title + `<div class="bagwrap"><div class="col-eq"><div class="eqgrid">${eq}</div><div class="opname"><img src="${IC(S.op)}">${OPS[S.op].name}<small>${OPS[S.op].cls} · Lv${S.lv}</small></div>${side}</div>
+  return title + `<div class="bagwrap"><div class="col-eq"><div class="eqgrid">${eq}</div><div class="opname"><img src="${IC(S.op)}">${OPS[S.op].name}<small>${OPS[S.op].cls} · Lv${S.lv} · 專屬裝備</small></div>${copyOps()}${side}</div>
     <div class="col-bag">${tools}<div class="grid">${bag}</div><h4>素材與消耗品<small>　消耗品可拖曳到腰包（或點擊後按 1–4 設定）</small></h4><div class="grid sm">${stacks}</div></div></div>`;
 }
 function forgeSide(it) {
@@ -208,7 +218,7 @@ function opsPanel(head) {
   return head('幹員編成', '所有幹員共用等級、裝備與天賦；切換後技能與攻擊方式會改變') + `<div class="opsgrid">${OP_IDS.map(id => { const o = OPS[id]; return `<div class="opcard ${G.S.op === id ? 'cur' : ''}" data-op="${id}"><img src="${IC(id)}"><div><h3>${o.name}<small>${o.cls} · ${o.type === 'arts' ? '法術' : '物理'}</small></h3><p>${o.desc}</p><div class="opsk">${o.skills.map(s => `<img src="${IC(s.id)}" title="${s.name}">`).join('')}</div></div></div>`; }).join('')}</div>`;
 }
 function mapPanel(head) {
-  return head('泰拉地圖', '點擊已啟用的傳送信標即可傳送') + `<div class="mapwrap"><section class="mapviewport"><div class="maptools"><span>滾輪縮放 · 拖曳移動</span><b data-map-percent>100%</b><button data-map-reset>全圖</button><button data-map-locate>定位玩家</button></div><canvas id="bigmap" aria-label="泰拉地圖，滾輪以游標為中心縮放、拖曳平移"></canvas></section><div class="maplist">${WAYPOINTS.map(w => `<button data-tp="${w.id}" ${G.S.wp[w.id] ? '' : 'disabled'}>${G.S.wp[w.id] ? '◆' : '◇'} ${w.name}</button>`).join('')}<div class="hint">紅圈為首領所在地。<br>擊敗首領後 2 分鐘重生，每擊敗一次等級提升。</div></div></div>`;
+  return head('泰拉地圖', '點擊已啟用的傳送信標即可傳送') + `<div class="mapwrap"><section class="mapviewport"><div class="maptools"><span>滾輪縮放 · 拖曳移動</span><b data-map-percent>100%</b><button data-map-reset>全圖</button><button data-map-locate>定位玩家</button></div><canvas id="bigmap" aria-label="泰拉地圖，滾輪以游標為中心縮放、拖曳平移"></canvas></section><div class="maplist">${WAYPOINTS.map(w => `<button data-tp="${w.id}" ${G.S.wp[w.id] ? '' : 'disabled'}>${G.S.wp[w.id] ? (w.outpost ? '⛺' : '◆') : '◇'} ${w.name}</button>`).join('')}<div class="hint">紅圈為首領所在地。<br>⛺ 為自行開設的前哨營地：營地範圍內敵人不會刷新、無法靠近，也不會受到傷害。<br>擊敗首領後 2 分鐘重生，每擊敗一次等級提升。</div></div></div>`;
 }
 function drawBigMap() { const canvas = document.getElementById('bigmap'); if (canvas) UI.destroyMap = mountMap(G, canvas); }
 function questPanel(head, atAngel) {
@@ -238,20 +248,24 @@ function helpPanel(head) {
 
 // 家園：農田／炊事台／獸欄
 UI.htab = 'farm';
+// 家園面板開著時每秒更新倒數（不依賴遊戲主迴圈）
+setInterval(() => { if (UI.cur === 'home' && !document.querySelector('#modal:active')) rerender(); }, 1000);
 const mt = s => { s = Math.max(0, Math.ceil(s)); return s >= 60 ? `${Math.floor(s / 60)}分${s % 60 ? (s % 60) + '秒' : ''}` : s + '秒'; };
 function homePanel(head) {
   const S = G.S, tab = UI.htab;
   const tabs = `<div class="htabs">${[['farm', '農田'], ['cook', '炊事台'], ['pen', `獸欄 ${S.pets.length}/${S.penCap}`]].map(([k, n]) => `<button data-act="htab" data-t="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'farm') {
-    const seeds = Object.keys(CROPS).map(c => `<button data-act="plantall" data-crop="${c}" ${(S.stack['seed_' + c] || 0) ? '' : 'disabled'}><img src="${iconId('seed_' + c)}">${CROPS[c].seed} ×${S.stack['seed_' + c] || 0}</button>`).join('');
-    const plots = PLOTS.map((_, i) => { const p = S.plots[i]; if (!p) return `<div class="plot empty" title="空地">＋</div>`; const C = CROPS[p.crop], left = C.grow - (Date.now() - p.t0) / 1000; return `<div class="plot ${left <= 0 ? 'ready' : ''}" data-act="harvest" data-i="${i}" title="${C.name}"><img src="${iconId(p.crop)}"><small>${left <= 0 ? '可收成' : mt(left)}</small></div>`; }).join('');
-    body = `<div class="hrow"><button data-act="harvestall" class="big">全部收成</button><span class="hint">點種子＝把所有空地種上這種作物。作物用現實時間生長，離線也會長；種子在調香師處購買，收成時有機會多得種子。</span></div><div class="seedbar">${seeds}</div><div class="plots">${plots}</div>`;
+    if (!UI.seedSel || !(S.stack['seed_' + UI.seedSel] > 0)) UI.seedSel = Object.keys(CROPS).find(c => S.stack['seed_' + c] > 0) || null;
+    const seeds = Object.keys(CROPS).map(c => `<button data-act="seedsel" data-crop="${c}" class="${UI.seedSel === c ? 'on' : ''}" ${(S.stack['seed_' + c] || 0) ? '' : 'disabled'} title="成熟 ${mt(CROPS[c].grow)}，收成 ${CROPS[c].yield.join('～')} 份"><img src="${iconId('seed_' + c)}">${CROPS[c].seed} ×${S.stack['seed_' + c] || 0}<small>${mt(CROPS[c].grow)}</small></button>`).join('');
+    const plots = PLOTS.map((_, i) => { const p = S.plots[i]; if (!p) return `<div class="plot empty" data-act="plantone" data-i="${i}" title="${UI.seedSel ? '點擊種下' + CROPS[UI.seedSel].seed : '沒有種子'}">＋</div>`; const C = CROPS[p.crop], left = C.grow - (Date.now() - p.t0) / 1000; return `<div class="plot ${left <= 0 ? 'ready' : ''}" data-act="harvest" data-i="${i}" title="${C.name}"><img src="${iconId(p.crop)}"><small>${left <= 0 ? '可收成' : mt(left)}</small><i class="pbar" style="width:${Math.min(100, 100 - left / C.grow * 100)}%"></i></div>`; }).join('');
+    const ready = PLOTS.filter((_, i) => G.plotReady(i)).length, empty = PLOTS.filter((_, i) => !S.plots[i]).length;
+    body = `<div class="hrow"><button data-act="harvestall" class="big" ${ready ? '' : 'disabled'}>全部收成（${ready}）</button><button data-act="plantall" data-crop="${UI.seedSel || ''}" class="big" ${UI.seedSel && empty ? '' : 'disabled'}>種滿空地（${empty}）</button><span class="hint">① 選一種種子 ② 點空地種一株，或按「種滿空地」。作物用現實時間生長，離線也會長；收成時有機會多得種子。種子向營地的<b>清流</b>購買。</span></div><div class="seedbar">${seeds}</div><div class="seedshop"><span>向清流訂購種子（直接送到家園）：</span>${Object.keys(CROPS).map(c => `<button data-act="buyseed" data-crop="${c}" ${S.gold >= CROPS[c].price * 5 ? '' : 'disabled'}><img src="${iconId('seed_' + c)}">×5 · ${CROPS[c].price * 5} 幣</button>`).join('')}</div><div class="plots">${plots}</div>`;
   } else if (tab === 'cook') {
-    body = `<div class="hint">吃下料理回復 25% 生命，並在 10 分鐘內獲得效果（同時只能有一種）。做好的料理放在消耗品裡，可以放進腰包。</div><div class="foods">${Object.entries(FOODS).map(([id, f]) => { const ok = G.canCook(id); return `<div class="food ${ok ? '' : 'no'}"><img src="${IC(f.icon)}"><div><b>${f.name}</b><small>${f.t}</small><div class="cost">${Object.entries(f.need).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${iconId(k)}">${MATS[k]?.name || k} ${S.stack[k] || 0}/${v}</span>`).join('')}</div></div><span>持有 ${S.stack[id] || 0}</span><button data-act="cook" data-f="${id}" data-n="1" ${ok ? '' : 'disabled'}>烹飪</button><button data-act="cook" data-f="${id}" data-n="5" ${ok ? '' : 'disabled'}>×5</button></div>`; }).join('')}</div>`;
+    body = `<div class="hint">吃下料理回復 25% 生命，並在 10 分鐘內獲得效果（同時只能有一種）。做好的料理放在消耗品裡，可以放進腰包。</div><div class="hint">高級料理（部族狂歡晚宴、炎國菜肉酮等）請找營地的<b>古米</b>。</div><div class="foods">${Object.entries(FOODS).filter(([, f]) => !f.chef).map(([id, f]) => { const ok = G.canCook(id); return `<div class="food ${ok ? '' : 'no'}"><img src="${IC(f.icon)}"><div><b>${f.name}</b><small>${f.t}</small><div class="cost">${Object.entries(f.need).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${iconId(k)}">${MATS[k]?.name || k} ${S.stack[k] || 0}/${v}</span>`).join('')}</div></div><span>持有 ${S.stack[id] || 0}</span><button data-act="cook" data-f="${id}" data-n="1" ${ok ? '' : 'disabled'}>烹飪</button><button data-act="cook" data-f="${id}" data-n="5" ${ok ? '' : 'disabled'}>×5</button></div>`; }).join('')}</div>`;
   } else {
-    const pets = S.pets.map((p, i) => { const A = ANIMALS[p.id], n = G.petReady(p), left = (G.PET_PERIOD - (Date.now() - p.t) % G.PET_PERIOD) / 1000; return `<div class="pet"><img src="${IC(A.icon)}"><div><b>${A.name}</b><small>產出：${A.out.map(([m]) => MATS[m]?.name || m).join('、')}</small><small>${n ? `已累積 ${n} 次產出` : `下次產出 ${mt(left)}`}${p.fed ? '　<b style="color:#6dff8f">已餵食（加倍）</b>' : ''}　親密度 ${p.love || 0}</small></div><button data-act="feed" data-i="${i}" ${p.fed || !(S.stack.feed > 0) ? 'disabled' : ''}>餵食</button><button data-act="release" data-i="${i}" class="warn">放生</button></div>`; }).join('') || '<div class="hint">獸欄還是空的。在野外把狩獵物打虛弱後按 <kbd>G</kbd> 使用捕獵籠（大型狩獵物會自動用高級捕獵籠）。</div>';
-    body = `<div class="hrow"><button data-act="collect" class="big">收集產物</button><span class="hint">每隻每 5 分鐘產出一次（最多累積 6 次）。馴獸口糧 ${S.stack.feed || 0}，餵食後下一批產量加倍。</span></div><div class="pets">${pets}</div>`;
+    const pets = S.pets.map((p, i) => { const A = ANIMALS[p.id], n = G.petReady(p), left = (G.PET_PERIOD - (Date.now() - p.t) % G.PET_PERIOD) / 1000; return `<div class="pet"><img src="${IC(A.icon)}"><div><b>${A.name}</b><small>產出：${A.out.map(([m]) => MATS[m]?.name || m).join('、')}</small><small>${n ? `已累積 ${n} 次產出` : `下次產出 ${mt(left)}`}${p.fed ? '　<b style="color:#6dff8f">已餵食（下一批 +1）</b>' : ''}　親密度 ${p.love || 0}（產出 +${Math.round((p.love || 0) / 2)}%）</small></div><button data-act="feed" data-i="${i}" ${p.fed || !(S.stack.feed > 0) ? 'disabled' : ''}>餵食</button><button data-act="release" data-i="${i}" class="warn">${UI.relConfirm === i ? '確定放生？' : '放生'}</button></div>`; }).join('') || '<div class="hint">獸欄還是空的。在野外把狩獵物打虛弱後按 <kbd>G</kbd> 使用捕獵籠（大型狩獵物會自動用高級捕獵籠）。捕獵籠向營地的<b>流星</b>購買。</div>';
+    body = `<div class="hrow"><button data-act="collect" class="big">收集產物</button><span class="hint">每隻每 5 分鐘產出一次（最多累積 6 次）。馴獸口糧 ${S.stack.feed || 0}：餵食後下一批多一份並提升親密度。口糧與擴建找營地的<b>蛇屠箱</b>，捕獵籠找<b>流星</b>。</span></div><div class="pets">${pets}</div>`;
   }
   return head('家園', '營地西南方的小小家園') + tabs + body;
 }
@@ -284,20 +298,25 @@ modal.addEventListener('click', e => {
     case 'camptab': UI.campTab = d.tab; UI.campFeedback = ''; break;
     case 'camp': { const message = campAction(G, UI.cur?.slice(4), d); UI.campFeedback = message || '已完成'; G.sfx(message ? 'hurt' : 'loot'); G.save(); break; }
     case 'close': return UI.close();
+    case 'openop': { const r = G.openOutpost(d.id); if (r === 'poor') { G.msg('素材或龍門幣不足', '#ff6a55'); break; } return UI.close(); }
     case 'htab': UI.htab = d.t; break;
+    case 'seedsel': UI.seedSel = d.crop; break;
+    case 'buyseed': { const m = G.campBuy('finlpp', 'seed_' + d.crop, 5); if (m) G.msg(m, '#ff6a55'); else { G.sfx('loot'); UI.seedSel = d.crop; } break; }
+    case 'plantone': { if (!UI.seedSel) { G.msg('沒有種子，請向營地的清流購買', '#ff9b3d'); break; } if (G.plantAt(+d.i, UI.seedSel)) G.sfx('equip'); break; }
     case 'plantall': { const n = G.plantAll(d.crop); G.msg(n ? `種下 ${n} 株${CROPS[d.crop].name}` :'沒有空地或種子', n ? '#6dff8f' : '#ff9b3d'); break; }
-    case 'harvest': { const n = G.harvest(+d.i); if (n) { G.sfx('loot'); G.msg(`收成 ${n} 份`,'#6dff8f'); } break; }
+    case 'harvest': { const n = G.harvest(+d.i); if (n) { G.sfx('loot'); G.msg(`收成 ${n} 份`,'#6dff8f'); } else { const p = S.plots[+d.i]; if (p) G.msg(`${CROPS[p.crop].name}還沒成熟（剩 ${mt(CROPS[p.crop].grow - (Date.now() - p.t0) / 1000)}）`, '#ff9b3d'); } break; }
     case 'harvestall': if (!G.harvestAll()) G.msg('還沒有成熟的作物', '#ff9b3d'); break;
     case 'cook': G.cook(d.f, +d.n); break;
     case 'feed': G.feedPet(+d.i); break;
-    case 'release': if (confirm('確定要放生牠嗎？')) G.releasePet(+d.i); break;
+    case 'release': if (UI.relConfirm === +d.i) { G.releasePet(+d.i); UI.relConfirm = null; } else UI.relConfirm = +d.i; break;
     case 'collect': { const got = G.penCollect(); const t = Object.entries(got).map(([k, v]) => `${MATS[k]?.name || k}×${v}`).join('、'); G.msg(t ? '收集到：' + t : '還沒有產物', t ? '#6dff8f' : '#ff9b3d'); if (t) G.sfx('loot'); break; }
     case 'equip': if (it) { G.equip(it.uid); sel = null; } break;
-    case 'unequip': if (it) { G.unequip(it.slot); sel = null; } break;
+    case 'unequip': if (it) { G.unequipItem(it); sel = null; } break;
+    case 'copyeq': { const n = G.copyEquipFrom(d.from); G.msg(n ? `從${OPS[d.from].name}帶來 ${n} 件裝備（只填空欄）` : '目前幹員的欄位已滿，或對方沒有裝備', n ? '#7fd4ff' : '#ff9b3d'); break; }
     case 'lock': if (it) it.lock = !it.lock; break;
     case 'salv': if (it && S.bag.includes(it)) { if (it.lock) { G.msg('已鎖定的裝備無法分解', '#ff9b3d'); break; } const got = G.salvage(it.uid); sel = null; G.msg('分解獲得：' + Object.entries(got).map(([k, v]) => `${MATS[k].name}×${v}`).join('、'), '#c9d3dc'); } break;
-    case 'salvall': { let n = 0; for (const x of [...S.bag]) { const eq = S.equip[x.slot]; if (!x.lock && x.rar <= 1 && eq && G.itemScore(x) <= G.itemScore(eq)) { G.salvage(x.uid); n++; } } G.msg(`分解了 ${n} 件低階裝備`, '#c9d3dc'); sel = null; break; }
-    case 'sellall': { let n = 0, g = 0; for (const x of [...S.bag]) { const eq = S.equip[x.slot]; if (!x.lock && x.rar <= 1 && eq && G.itemScore(x) <= G.itemScore(eq)) { g += G.sellPrice(x); S.bag.splice(S.bag.indexOf(x), 1); n++; } } S.gold += g; G.msg(`出售 ${n} 件，獲得 ${g} 龍門幣`, '#ffd35a'); sel = null; break; }
+    case 'salvall': { let n = 0; for (const x of [...S.bag]) { const eq = G.eqOf(x); if (!x.lock && x.rar <= 1 && eq && G.itemScore(x) <= G.itemScore(eq)) { G.salvage(x.uid); n++; } } G.msg(`分解了 ${n} 件低階裝備`, '#c9d3dc'); sel = null; break; }
+    case 'sellall': { let n = 0, g = 0; for (const x of [...S.bag]) { const eq = G.eqOf(x); if (!x.lock && x.rar <= 1 && eq && G.itemScore(x) <= G.itemScore(eq)) { g += G.sellPrice(x); S.bag.splice(S.bag.indexOf(x), 1); n++; } } S.gold += g; G.msg(`出售 ${n} 件，獲得 ${g} 龍門幣`, '#ffd35a'); sel = null; break; }
     case 'sort': S.bag.sort((a, b) => SLOTS.findIndex(s => s[0] === a.slot) - SLOTS.findIndex(s => s[0] === b.slot) || b.rar - a.rar || G.itemScore(b) - G.itemScore(a)); break;
     case 'enh': if (it) { const r = G.enhance(it); const msg = { ok: ['強化成功！', '#6dff8f'], fail: ['強化失敗……', '#ff9b3d'], down: ['強化失敗，降了一階！', '#ff5a5a'], poor: ['素材或龍門幣不足', '#ff6a55'], max: ['已達上限', '#ccc'] }[r]; G.sfx(r === 'ok' ? 'level' : 'hurt'); rerender(); const fr = $('#forgeRes'); if (fr) { fr.textContent = msg[0]; fr.style.color = msg[1]; fr.className = 'flash'; } return; } break;
     case 'reroll': if (it) { if (!G.reroll(it, +d.i)) G.msg('需要模組數據塊', '#ff6a55'); } break;

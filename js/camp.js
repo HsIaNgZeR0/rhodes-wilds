@@ -1,5 +1,7 @@
 // 營地服務：各站分工，右上功能列仍是背包、技能、委託等系統的唯一入口。
-import { MATS, CONSUM, CROPS, FOODS, SLOTS, RAR, IC, SELL } from './data.js';
+import { MATS, CONSUM, CROPS, FOODS, SLOTS, SLOT_NAME, RAR, IC, SELL } from './data.js';
+// 裝備部位（信物兩欄合併成一類）
+const KINDS = Object.entries(SLOT_NAME);
 import { CAMP } from './world.js';
 
 export const CAMP_NPCS = [
@@ -28,8 +30,9 @@ const card = (image, title, desc, actions, extra = '') => `<article class="camp-
 const costHtml = (G, gold, mats = {}) => `<div class="camp-cost"><span class="${G.S.gold >= gold ? '' : 'no'}">${gold} 龍門幣</span>${Object.entries(mats).map(([id, n]) => `<span class="${count(G, id) >= n ? '' : 'no'}">${esc(MATS[id]?.name || id)} ${count(G, id)}/${n}</span>`).join('')}</div>`;
 
 export function forgeCost(G, slot) {
-  if (!SLOTS.some(([s]) => s === slot)) return null;
-  const key = { weapon: 'MTL_SL_IRON1', head: 'MTL_SL_G1', body: 'MTL_SL_STRG1', feet: 'MTL_SL_KETONE1', mod: 'MTL_SL_BOSS1' }[slot] || 'MTL_SL_STRG1';
+  if (!SLOTS.some(([s]) => s === slot) && !SLOT_NAME[slot]) return null;
+  if (slot === 'token1' || slot === 'token2') slot = 'token';
+  const key = { weapon: 'MTL_SL_IRON1', offhand: 'MTL_SL_IRON1', head: 'MTL_SL_G1', body: 'MTL_SL_STRG1', hands: 'MTL_SL_STRG1', feet: 'MTL_SL_KETONE1', mod: 'MTL_SL_BOSS1', badge: 'MTL_SL_BOSS1', token: 'MTL_SL_KETONE1' }[slot] || 'MTL_SL_STRG1';
   return { gold: 180 + G.S.lv * 25, mats: { [key]: 5, MTL_SL_G2: 2 } };
 }
 export const penCost = G => ({ gold: 1500 * (G.S.penCap - 5), mats: { flax: 5 * (G.S.penCap - 5), fur: 3 * (G.S.penCap - 5) } });
@@ -120,17 +123,17 @@ export function campPanel(G, id, head, tab = '') {
   const npc = CAMP_NPCS.find(x => x.id === id); if (!npc) return head('服務站不存在');
   let categories = [];
   if (id === 'flower') categories = [['heal', '回復藥品'], ['buff', '作戰藥劑']];
-  if (['jesica', 'nian', 'beagle'].includes(id)) categories = SLOTS;
+  if (['jesica', 'nian', 'beagle'].includes(id)) categories = KINDS;
   if (id === 'jesica') categories = [['buy', '購買裝備'], ['sell', '出售裝備']];
   if (id === 'nian') categories = [['forge', '鍛造'], ['reroll', '重鑄']];
   if (id === 'snakek') categories = [['supplies', '飼養用品'], ['expand', '獸欄擴建']];
-  if (id === 'sunbr') categories = [['support', '回復與防護'], ['offense', '攻勢料理'], ['explore', '探索料理']];
+  
   if (id === 'angel') categories = [['industry', '工業素材'], ['farm', '農牧產物'], ['rare', '稀有素材']];
   const active = categories.some(([key]) => key === tab) ? tab : categories[0]?.[0];
   const nav = categories.length ? `<nav class="camp-tabs" aria-label="服務分類">${categories.map(([key, label]) => `<button data-act="camptab" data-tab="${key}" class="${key === active ? 'on' : ''}">${label}</button>`).join('')}</nav>` : '';
   const img = k => G.ui.iconId(k);
   const supply = ids => ids.map(key => { const c = CONSUM[key] || MATS[key], crop = key.startsWith('seed_') ? CROPS[key.slice(5)] : null, price = crop?.price || c.price;
-    return card(img(key), c.name, `${esc(c.desc || '')}　持有 ${count(G, key)}`, [1, 5].map(n => button('buy', `買 ${n} · ${price * n} 幣`, `data-id="${key}" data-n="${n}"`, G.S.gold >= price * n)).join(''));
+    return card(img(key), c.name, `${esc(c.desc || '')}　持有 ${count(G, key)}`, [1, 5, 10].map(n => button('buy', `買 ${n} · ${price * n} 幣`, `data-id="${key}" data-n="${n}"`, G.S.gold >= price * n)).join(''));
   }).join('');
   let body = '';
   if (id === 'kalts') body = card(img('med1'), '免費營地治療', `生命 ${Math.ceil(G.P.hp)} / ${G.st.maxHp}　技力 ${Math.floor(G.P.sp)} / 100`, button('heal', '恢復生命與技力', '', !G.P.dead && (G.P.hp < G.st.maxHp || G.P.sp < 100))) + '<p class="camp-note">技能升級與精英化請使用右上角「技能」。</p>';
@@ -138,12 +141,13 @@ export function campPanel(G, id, head, tab = '') {
   if (id === 'shotst') body = supply(HUNT) + '<p class="camp-note">按 G 捕捉附近狩獵物。大型生物需要高級捕獵籠，生命越低越容易成功。</p>';
   if (id === 'finlpp') body = supply(Object.keys(CROPS).map(k => 'seed_' + k));
   if (id === 'snakek') {
+    const tip = '<p class="camp-note">口糧在家園「獸欄」餵食，餵過的動物下一批產出多一份，並提升親密度（產出機率最多 +50%）。</p>';
     const cost = penCost(G);
-    body = active === 'expand' ? card('', `獸欄 ${G.S.pets.length} / ${G.S.penCap} 格`, '每次增加 2 格，上限 12 格。', button('expand', G.S.penCap >= 12 ? '已達上限' : '擴建 2 格', '', G.S.penCap < 12 && G.S.gold >= cost.gold && G.has(cost.mats)), G.S.penCap >= 12 ? '' : costHtml(G, cost.gold, cost.mats)) : supply(['feed']);
+    body = active === 'expand' ? card('', `獸欄 ${G.S.pets.length} / ${G.S.penCap} 格`, '每次增加 2 格，上限 12 格。', button('expand', G.S.penCap >= 12 ? '已達上限' : '擴建 2 格', '', G.S.penCap < 12 && G.S.gold >= cost.gold && G.has(cost.mats)), G.S.penCap >= 12 ? '' : costHtml(G, cost.gold, cost.mats)) : tip + supply(['feed']);
   }
-  if (id === 'sunbr') body = Object.entries(FOODS).filter(([, food]) => foodGroup(food) === active).map(([key, food]) => card(IC(food.icon), food.name, esc(food.t) + `　持有 ${count(G, key)}`, [1, 5].map(n => button('cook', `烹飪 ×${n}`, `data-id="${key}" data-n="${n}"`, G.has(Object.fromEntries(Object.entries(food.need).map(([k, v]) => [k, v * n]))))).join(''), costHtml(G, 0, food.need))).join('');
+  if (id === 'sunbr') body = '<p class="camp-note">古米的拿手菜：家園炊事台做不出來的高級料理，效果更強。一般料理請到家園炊事台自己做。</p>' + Object.entries(FOODS).filter(([, food]) => food.chef).map(([key, food]) => card(IC(food.icon), food.name, esc(food.t) + `　持有 ${count(G, key)}`, [1, 5].map(n => button('cook', `烹飪 ×${n}`, `data-id="${key}" data-n="${n}"`, G.has(Object.fromEntries(Object.entries(food.need).map(([k, v]) => [k, v * n]))))).join(''), costHtml(G, 0, food.need))).join('');
   if (id === 'angel') body = Object.keys(G.S.stack).filter(k => count(G, k) > 0 && recoverable(k) && recycleGroup(k) === active).sort((a, b) => (MATS[a].r || 0) - (MATS[b].r || 0) || a.localeCompare(b)).map(k => card(img(k), MATS[k].name, `持有 ${count(G, k)}　單價 ${SELL(k)} 龍門幣`, [1, 10].map(n => button('recycle', `回收 ×${n}`, `data-id="${k}" data-n="${n}"`, count(G, k) >= n)).join(''))).join('') || '<p class="camp-empty">此分類沒有可回收素材。芯片、技巧概要、模組材料與合成玉不列入回收。</p>';
-  if (id === 'nian' && active !== 'reroll') body = SLOTS.map(([slot, name]) => { const c = forgeCost(G, slot); return card('', name, `打造 Lv ${G.S.lv} 稀有裝備；底材與詞條隨機。`, button('forge', '鍛造', `data-slot="${slot}"`, G.S.gold >= c.gold && G.has(c.mats) && G.S.bag.length < G.BAG_MAX), costHtml(G, c.gold, c.mats)); }).join('');
+  if (id === 'nian' && active !== 'reroll') body = KINDS.map(([slot, name]) => { const c = forgeCost(G, slot); return card('', name, `打造 Lv ${G.S.lv} 稀有裝備；底材與詞條隨機。`, button('forge', '鍛造', `data-slot="${slot}"`, G.S.gold >= c.gold && G.has(c.mats) && G.S.bag.length < G.BAG_MAX), costHtml(G, c.gold, c.mats)); }).join('');
   if (id === 'jesica' && active !== 'sell') {
     if (!G.campStock || G.campStockLv !== G.S.lv || G.t - G.campStockT >= 300) {
       G.campStockLv = G.S.lv; G.campStockT = G.t;
@@ -153,7 +157,7 @@ export function campPanel(G, id, head, tab = '') {
   }
   if (id === 'beagle' || id === 'jesica' && active === 'sell' || id === 'nian' && active === 'reroll') {
     const items = id === 'jesica' ? G.S.bag : owned(G);
-    body = items.filter(it => id !== 'beagle' || it.slot === active).map(it => {
+    body = items.filter(it => id !== 'beagle' || it.slot === active).sort((a, b) => (G.S.bag.includes(a) ? 1 : 0) - (G.S.bag.includes(b) ? 1 : 0) || b.rar - a.rar).map(it => {
       const equipped = !G.S.bag.includes(it), title = `${it.name}${it.plus ? ' +' + it.plus : ''}${equipped ? '（已裝備）' : ''}`;
       let actions, detail = '';
       if (id === 'beagle') { const c = G.enhCost(it); detail = it.plus >= 15 ? '' : costHtml(G, c.gold, c.mats); actions = button('enhance', it.plus >= 15 ? '已滿級' : `強化 · ${Math.round(G.ENH_RATE[it.plus] * 100)}%`, `data-uid="${it.uid}"`, it.plus < 15 && G.S.gold >= c.gold && G.has(c.mats)); }

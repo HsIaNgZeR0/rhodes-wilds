@@ -159,6 +159,8 @@ h3{font-size:16px;margin-bottom:8px}h4{margin:12px 0 6px;font-size:14px}
 .mapwrap{display:grid;grid-template-columns:1fr 200px;gap:14px}
 #bigmap{width:100%;border:1px solid #333;image-rendering:pixelated}
 .maplist{display:flex;flex-direction:column;gap:6px}
+.mapwrap{grid-template-columns:minmax(0,1fr) 200px;align-items:start}.mapviewport{min-width:0;background:#111b22;border:1px solid #ffffff19}.maptools{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #ffffff15;font-size:11px;color:#98aebd}.maptools>b{margin-left:auto;min-width:40px;color:#d4e5ec}.maptools button{font-size:11px;padding:5px 9px}#bigmap{display:block;width:100%;height:min(58vh,540px);border:0;cursor:grab;touch-action:none}#bigmap.dragging{cursor:grabbing}.maplist{max-height:calc(min(58vh,540px) + 45px);overflow-y:auto}
+@media(max-width:700px){.mapwrap{grid-template-columns:1fr}.maplist{max-height:140px;display:grid;grid-template-columns:1fr 1fr}.maplist .hint{grid-column:1/-1}.maptools>span{display:none}#bigmap{height:48vh}}
 /* 委託 */
 .quests{display:grid;grid-template-columns:1fr 1.2fr;gap:18px}
 .qstory div{padding:4px 0;font-size:13.5px}.qstory .done{color:#6dff8f}.qstory .cur{color:var(--y);font-weight:700}.qstory .fut{color:#666}
@@ -228,3 +230,17 @@ h3{font-size:16px;margin-bottom:8px}h4{margin:12px 0 6px;font-size:14px}
 @media(max-width:640px){.camp-service{padding:0 12px 16px}.camp-card{gap:10px;flex-wrap:wrap;padding:12px}.camp-actions{width:100%;max-width:none;justify-content:flex-end}.camp-tabs button{padding:8px 12px}.camp-icon{width:40px;height:40px}}
 .mapwrap{grid-template-columns:minmax(0,1fr) 200px;align-items:start}.mapviewport{min-width:0;background:#111b22;border:1px solid #ffffff19}.maptools{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #ffffff15;font-size:11px;color:#98aebd}.maptools>b{margin-left:auto;min-width:40px;color:#d4e5ec}.maptools button{font-size:11px;padding:5px 9px}#bigmap{display:block;width:100%;height:min(58vh,540px);border:0;cursor:grab;touch-action:none}#bigmap.dragging{cursor:grabbing}.maplist{max-height:calc(min(58vh,540px) + 45px);overflow-y:auto}
 @media(max-width:700px){.mapwrap{grid-template-columns:1fr}.maplist{max-height:140px;display:grid;grid-template-columns:1fr 1fr}.maplist .hint{grid-column:1/-1}.maptools>span{display:none}#bigmap{height:48vh}}
+.p-outpost_o1,.p-outpost_o2,.p-outpost_o3,.p-outpost_o4,.p-outpost_o5,.p-outpost_o6,.p-outpost_o7{width:440px}
+.oppanel{padding:4px 4px 8px}.oppanel ul{margin:6px 0 12px 18px;color:#cfd6dc;line-height:1.7}.oppanel h4{margin:8px 0 6px;color:#ffd35a}
+.opc{display:flex;align-items:center;gap:10px;padding:6px 8px;margin:4px 0;background:rgba(255,255,255,.05);border-left:3px solid #6dff8f}.opc.no{border-left-color:#ff6a55}
+.opc img{width:32px;height:32px;object-fit:contain}.opc span{flex:1}.opc.no b{color:#ff8a7a}
+.oppanel .btn.big{width:100%;margin-top:12px;padding:10px}
+.eqgrid{grid-template-columns:repeat(5,1fr)!important}
+.copyeq{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;color:#9aa6b0;margin:4px 0 6px}
+.copyeq button{display:flex;align-items:center;gap:4px;padding:2px 8px 2px 2px;font-size:12px}.copyeq img{width:20px;height:20px;border-radius:3px}
+.seedbar button.on{outline:2px solid #ffd35a;background:rgba(255,211,90,.15)}
+.seedbar button small{display:block;font-size:10px;color:#9aa6b0}
+.plot{position:relative;overflow:hidden}.plot.empty[data-act]{cursor:pointer}.plot.empty[data-act]:hover{background:rgba(109,255,143,.12)}
+.plot .pbar{position:absolute;left:0;bottom:0;height:3px;background:#6dff8f;display:block}
+.seedshop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px;font-size:12px;color:#9aa6b0}
+.seedshop button{display:flex;align-items:center;gap:4px;padding:3px 8px;font-size:12px}.seedshop img{width:20px;height:20px}

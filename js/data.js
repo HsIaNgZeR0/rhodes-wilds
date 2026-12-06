@@ -77,7 +77,7 @@ export const ENEMIES = {
   enemy_1413_mmstck: { name: '賞金獵人「騎士」', t: 'ranged', hp: 1.8, atk: 1.7, def: 1, spd: 95, r: 28, fit: 150, xp: 1.9, range: 360, proj: '#ffcc55' },
   enemy_1102_sdkght: { name: '持盾獨立騎士', t: 'melee', hp: 5, atk: 1.6, def: 3.4, spd: 70, r: 34, fit: 170, xp: 3.6 },
   enemy_1181_napkgt: { name: '騎士領遊蕩者', t: 'melee', hp: 4.2, atk: 2.2, def: 2, spd: 100, r: 32, fit: 170, xp: 3.6 },
-  enemy_1524_bldkgt: { name: '血騎士狄開俄波利斯', boss: true, t: 'melee', hp: 34, atk: 2.9, def: 2.2, res: 20, spd: 115, r: 42, fit: 205, xp: 85, mech: 'skulsr', mmsg: '血騎士揮出了血色斬擊！' },
+  enemy_1524_bldkgt: { name: '血騎士狄開俄波利斯', boss: true, t: 'melee', hp: 34, atk: 2.9, def: 2.2, res: 20, spd: 115, r: 42, fit: 205, xp: 85, mech: 'charge', mmsg: '血騎士壓低騎槍，準備衝鋒！' },
   // ── 伊比利亞海岸：海嗣 ──
   enemy_1147_dshond: { name: '殼海狂奔者', t: 'melee', hp: 1.5, atk: 1.4, def: .8, spd: 150, r: 26, fit: 120, xp: 1.4, fast: true },
   enemy_1148_dssbr: { name: '底海滑動者', t: 'melee', hp: 2, atk: 1.5, def: 1, spd: 100, r: 28, fit: 130, xp: 1.6 },
@@ -131,6 +131,7 @@ export const MATS = {
   MTL_ASC_DI: { name: '芯片助劑', r: 3, desc: '精英化所需的關鍵材料。由首領與精英敵人掉落。' },
   MTL_SKILL1: { name: '技巧概要·卷1', r: 1, desc: '提升技能等級。' }, MTL_SKILL2: { name: '技巧概要·卷2', r: 2, desc: '提升技能等級。' }, MTL_SKILL3: { name: '技巧概要·卷3', r: 3, desc: '提升技能等級。' },
   mod_unlock_token: { name: '模組數據塊', r: 4, desc: '重鑄裝備的一條詞條。' },
+  outpost_beacon: { name: '前哨信標', r: 2, sell: 60, desc: '在各地區的前哨營地遺址按 F 開設營地時使用。精英、首領與補給箱會掉落，也可向傑西卡購買。' },
   mod_update_token_1: { name: '數據增補條', r: 3, sell: 300 }, mod_update_token_2: { name: '數據增補儀', r: 4, sell: 800 },
 };
 // 本家養成素材：各地區特產（區域 mat 清單決定掉落地），強化裝備時依裝備等級使用不同階的源岩／異鐵
@@ -172,26 +173,59 @@ export const CONSUM = {
 };
 
 // 裝備底材：slot weapon/head/body/feet/mod
-export const SLOTS = [['weapon', '武器'], ['head', '頭部'], ['body', '護甲'], ['feet', '護靴'], ['mod', '模組']];
+// 裝備欄（10 欄）：信物有兩欄，物品本身的 slot 為 'token'
+export const SLOTS = [['weapon', '武器'], ['offhand', '副手'], ['head', '頭部'], ['body', '護甲'], ['hands', '護手'], ['feet', '護靴'], ['mod', '模組'], ['badge', '徽章'], ['token1', '信物'], ['token2', '信物']];
+export const SLOT_NAME = { weapon: '武器', offhand: '副手', head: '頭部', body: '護甲', hands: '護手', feet: '護靴', mod: '模組', badge: '陣營徽章', token: '信物' };
+export const slotOf = s => s === 'token1' || s === 'token2' ? 'token' : s;
 export const BASES = [
-  { slot: 'weapon', name: '制式長刀', svg: 'blade', main: { atk: 14 } },
-  { slot: 'weapon', name: '源石法杖', svg: 'staff', main: { atk: 13, sp: 3 } },
-  { slot: 'weapon', name: '雙刃短劍', svg: 'dagger', main: { atk: 11, aspd: 6 } },
-  { slot: 'weapon', name: '深海大劍', svg: 'great', main: { atk: 18 }, minLv: 15 },
-  { slot: 'weapon', name: '赤霄型戰刃', svg: 'blade', main: { atk: 20, crit: 3 }, minLv: 28 },
-  { slot: 'head', name: '戰術頭盔', svg: 'helm', main: { hp: 60, def: 4 } },
-  { slot: 'head', name: '防護面罩', svg: 'mask', main: { hp: 40, res: 4 } },
-  { slot: 'body', name: '輕型護甲', svg: 'armor', main: { hp: 90, def: 6 } },
-  { slot: 'body', name: '重型防爆甲', svg: 'armor2', main: { hp: 140, def: 9, move: -3 }, minLv: 12 },
-  { slot: 'body', name: '源石塗層外套', svg: 'coat', main: { hp: 80, res: 6 } },
-  { slot: 'feet', name: '行軍靴', svg: 'boots', main: { hp: 40, move: 5 } },
-  { slot: 'feet', name: '鋼頭戰靴', svg: 'boots', main: { hp: 60, def: 4 } },
+  { slot: 'weapon', name: '制式長刀', svg: 'blade', main: { atk: 14, physP: 3 } },
+  { slot: 'weapon', name: '源石法杖', svg: 'staff', main: { atk: 13, sp: 3, artsP: 5 } },
+  { slot: 'weapon', name: '雙刃短劍', svg: 'dagger', main: { atk: 11, aspd: 6, physPen: 4 } },
+  { slot: 'weapon', name: '深海大劍', svg: 'great', main: { atk: 18, physP: 6 }, minLv: 15 },
+  { slot: 'weapon', name: '赤霄型戰刃', svg: 'blade', main: { atk: 20, crit: 3, physPen: 6 }, minLv: 28 },
+  { slot: 'weapon', name: '萊塔尼亞法術書', svg: 'tome', main: { atk: 17, artsP: 8, artsPen: 4 }, minLv: 22 },
+  { slot: 'weapon', name: '拉特蘭制式銃', svg: 'crossbow', main: { atk: 16, crit: 4, physPen: 5 }, minLv: 18 },
+  { slot: 'weapon', name: '重裝戰錘', svg: 'hammer', main: { atk: 19, def: 6, physP: 4 }, minLv: 10 },
+  { slot: 'head', name: '戰術頭盔', svg: 'helm', main: { hp: 60, def: 4, dr: 1 } },
+  { slot: 'head', name: '防護面罩', svg: 'mask', main: { hp: 40, res: 4, healIn: 5 } },
+  { slot: 'head', name: '指揮通訊頭戴', svg: 'hat', main: { hp: 45, cdr: 3 }, minLv: 12 },
+  { slot: 'body', name: '輕型護甲', svg: 'armor', main: { hp: 90, def: 6, healIn: 4 } },
+  { slot: 'body', name: '重型防爆甲', svg: 'armor2', main: { hp: 140, def: 9, move: -3, dr: 3 }, minLv: 12 },
+  { slot: 'body', name: '源石塗層外套', svg: 'coat', main: { hp: 80, res: 6, dr: 1.5 } },
+  // 副手：依職業風格分成盾、法術媒介、匕首、醫療信標
+  { slot: 'offhand', name: '制式塔盾', svg: 'shield', main: { def: 6, hp: 50, dr: 3 } },
+  { slot: 'offhand', name: '源石法術媒介', svg: 'medium', main: { artsP: 6, artsPen: 3 } },
+  { slot: 'offhand', name: '戰術匕首', svg: 'katar', main: { crit: 3, physPen: 3 } },
+  { slot: 'offhand', name: '醫療信標', svg: 'med2', main: { hp: 40, healIn: 10 }, minLv: 8 },
+  // 護手：攻速、強度、穿透、冷卻
+  { slot: 'hands', name: '戰術手套', svg: 'glove', main: { aspd: 4, physP: 3 } },
+  { slot: 'hands', name: '源石導能護腕', svg: 'glove', main: { artsP: 4, cdr: 2 } },
+  { slot: 'hands', name: '重型護手', svg: 'glove', main: { def: 4, physPen: 3 }, minLv: 14 },
+  { slot: 'feet', name: '行軍靴', svg: 'boots', main: { hp: 40, move: 5, cdr: 2 } },
+  { slot: 'feet', name: '鋼頭戰靴', svg: 'boots', main: { hp: 60, def: 4, dr: 2 } },
+  // 陣營徽章：各地區風格，等級越高的地區越晚出現
+  { slot: 'badge', name: '龍門近衛局徽章', svg: 'badge', main: { def: 5, dr: 2 } },
+  { slot: 'badge', name: '整合運動臂章', svg: 'badge', main: { physP: 4, physPen: 2 }, minLv: 15 },
+  { slot: 'badge', name: '烏薩斯軍徽', svg: 'badge', main: { hp: 70, healIn: 6 }, minLv: 30 },
+  { slot: 'badge', name: '維多利亞紋章', svg: 'badge', main: { artsP: 5, artsPen: 3 }, minLv: 42 },
+  { slot: 'badge', name: '卡西米爾騎士徽', svg: 'badge', main: { physP: 5, crit: 2 }, minLv: 46 },
+  { slot: 'badge', name: '伊比利亞審判庭徽', svg: 'badge', main: { artsPen: 5, res: 4 }, minLv: 50 },
+  { slot: 'badge', name: '大炎司歲台印', svg: 'badge', main: { cdr: 4, sp: 4 }, minLv: 54 },
+  // 信物：兩欄，小型特殊加成
+  { slot: 'token', name: '羅德島識別牌', svg: 'token', main: { hp: 35, healIn: 4 } },
+  { slot: 'token', name: '源石護符', svg: 'token', main: { artsP: 3, res: 2 } },
+  { slot: 'token', name: '傭兵契約', svg: 'token', main: { physP: 3, crit: 1.5 } },
+  { slot: 'token', name: '沙漏墜飾', svg: 'token', main: { cdr: 3 }, minLv: 10 },
+  { slot: 'token', name: '堅守之誓', svg: 'token', main: { dr: 2, def: 3 }, minLv: 18 },
   // 模組：圖示為官方模組圖
   ...[['uniequip_002_amiya', '近衛模組 · 阿米婭'], ['uniequip_002_chen', '近衛模組 · 陳'], ['uniequip_002_nights', '術師模組'], ['uniequip_002_siege', '先鋒模組'],
     ['uniequip_002_nearl', '重裝模組'], ['uniequip_002_red', '特種模組'], ['uniequip_002_rope', '特種模組 · 鉤索'], ['uniequip_002_otter', '輔助模組'],
     ['uniequip_002_kalts', '醫療模組'], ['uniequip_002_mostma', '術師模組 · 高階'], ['uniequip_003_ash', '狙擊模組 · 進階'], ['uniequip_002_glacus', '輔助模組 · 減速']]
-    .map(([icon, name], i) => ({ slot: 'mod', name, icon, main: [{ atk: 6 }, { crit: 3 }, { sp: 4 }, { aspd: 5 }, { def: 5 }, { critDmg: 12 }][i % 6], minLv: [1, 1, 1, 1, 8, 8, 14, 14, 22, 30, 30, 22][i] })),
+    .map(([icon, name], i) => ({ slot: 'mod', name, icon, main: [{ atk: 6, physP: 3 }, { crit: 3, physPen: 3 }, { sp: 4, artsP: 4 }, { aspd: 5, cdr: 2 }, { def: 5, dr: 2 }, { critDmg: 12, artsPen: 3 }][i % 6], minLv: [1, 1, 1, 1, 8, 8, 14, 14, 22, 30, 30, 22][i] })),
 ];
+// 裝備圖示：終末地裝備圖（ef_*）與本家幹員模組圖（uniequip_*）；沒有合適官方圖的保留自繪
+export const BASE_ICON = { '制式長刀': 'ef_68d0a5b6b17f', '源石法杖': 'ef_168ae282253c', '雙刃短劍': 'ef_7d53f633216c', '深海大劍': 'ef_e75efc5f5944', '赤霄型戰刃': 'ef_011b44c09c90', '萊塔尼亞法術書': 'ef_f14e0dd971e6', '拉特蘭制式銃': 'ef_8526ced93c2b', '重裝戰錘': 'ef_9b0413953363', '源石術典': 'ef_537cf4fee109', '戰術頭盔': 'ef_fead80694a27', '防護面罩': 'ef_6ce4fb941a15', '指揮官戰盔': 'ef_ad778a9d29b1', '輕型護甲': 'ef_e88bba5d93df', '重型防爆甲': 'ef_85ca1a2c753e', '源石塗層外套': 'ef_f8ed2b424a14', '雪原斗篷': 'ef_a70034df2ecf', '近衛制式戰甲': 'ef_d3641929a917', '戰術手套': 'ef_e59a6e59654d', '源石導能護腕': 'ef_82a5a007d435', '重型護手': 'ef_ec9cd1d6fc8e', '源石法術媒介': 'ef_0dba4ea2efb9', '龍門近衛局徽章': 'ef_347dcd18b944', '整合運動臂章': 'ef_476155572f0c', '烏薩斯軍徽': 'ef_118a852258dd', '羅德島識別牌': 'ef_f71dad55a9c6', '源石護符': 'ef_9ac2f27299c4', '輕型弩': 'uniequip_002_shwaz', '拳刃': 'uniequip_002_peacok', '薩卡茲巨劍': 'uniequip_002_lava2', '指揮通訊頭戴': 'uniequip_002_aprl', '行軍靴': 'uniequip_002_moeshd', '制式塔盾': 'uniequip_002_nearl', '戰術匕首': 'uniequip_002_strong', '醫療信標': 'uniequip_002_whispr', '維多利亞紋章': 'uniequip_003_pasngr', '卡西米爾騎士徽': 'uniequip_003_nearl2', '伊比利亞審判庭徽': 'uniequip_003_mizuki', '大炎司歲台印': 'uniequip_003_nian', '傭兵契約': 'uniequip_002_cqbw', '沙漏墜飾': 'uniequip_002_halo', '堅守之誓': 'uniequip_002_gnosis' };
+for (const b of BASES) if (!b.icon && BASE_ICON[b.name]) b.icon = BASE_ICON[b.name];
 // 詞條：v(ilvl) 回傳數值
 export const AFFIX = {
   atk: { n: '攻擊力', v: l => 3 + l * .9, f: x => `+${x | 0}` },
@@ -210,6 +244,13 @@ export const AFFIX = {
   gold: { n: '龍門幣掉落', v: l => 8 + l * .4, f: x => `+${x | 0}%` },
   mf: { n: '稀有掉落率', v: l => 6 + l * .3, f: x => `+${x | 0}%` },
   regen: { n: '每秒回復生命', v: l => 1 + l * .5, f: x => `+${x.toFixed(1)}` },
+  physP: { n: '物理強度', v: l => 3 + l * .12, f: x => `+${x.toFixed(1)}%`, slots: ['weapon', 'offhand', 'hands', 'mod', 'badge', 'token'] },
+  artsP: { n: '法術強度', v: l => 3 + l * .12, f: x => `+${x.toFixed(1)}%`, slots: ['weapon', 'offhand', 'hands', 'mod', 'badge', 'token'] },
+  physPen: { n: '物理穿透', v: l => 2 + l * .08, f: x => `+${x.toFixed(1)}%`, slots: ['weapon', 'offhand', 'hands', 'mod', 'token'] },
+  artsPen: { n: '法術穿透', v: l => 2 + l * .12, f: x => `+${x | 0}`, slots: ['weapon', 'offhand', 'hands', 'mod', 'token'] },
+  dr: { n: '傷害減免', v: l => 1 + l * .05, f: x => `+${x.toFixed(1)}%`, slots: ['offhand', 'head', 'body', 'feet', 'badge', 'token'] },
+  cdr: { n: '冷卻縮減', v: l => 2 + l * .06, f: x => `+${x.toFixed(1)}%`, slots: ['head', 'hands', 'feet', 'mod', 'badge', 'token'] },
+  healIn: { n: '受到治療', v: l => 4 + l * .2, f: x => `+${x | 0}%`, slots: ['offhand', 'head', 'body', 'badge', 'token'] },
 };
 // 傳說特效
 export const LEGEND = [
@@ -337,10 +378,11 @@ export const FOODS = {
   f_mixrice: { name: '香煎雜肉飯', icon: 'sandbox_1_food_10', need: { venison: 1, beef: 1, rice: 1 }, buff: { atk: .14 }, t: '攻擊力 +14%' },
   f_jerky: { name: '脫水增味肉乾', icon: 'sandbox_1_food_11', need: { venison: 2, pepper: 1 }, buff: { critDmg: 25 }, t: '暴擊傷害 +25%' },
   f_crabsteam: { name: '蟹殼蒸飯', icon: 'sandbox_1_food_13', need: { crab: 1, rice: 2, snake: 1 }, buff: { def: .2, res: 10 }, t: '防禦 +20%、法抗 +10' },
-  f_yan: { name: '炎國荒地菜肉酮', icon: 'sandbox_1_food_38', need: { pepper: 2, beef: 1, mushroom: 1 }, buff: { atk: .15, crit: 5 }, t: '攻擊力 +15%、暴擊率 +5%' },
-  f_eastern: { name: '東國納米割烹', icon: 'sandbox_1_food_28', need: { crab: 1, mushroom: 1, flower: 1 }, buff: { mf: 30, gold: 30 }, t: '稀有掉落 +30%、龍門幣 +30%' },
-  f_laterano: { name: '拉特蘭聖音湯醇', icon: 'sandbox_1_food_33', need: { dragon: 1, egg: 1, licorice: 1 }, buff: { regen: 12, res: 15 }, t: '每秒回復 12 生命、法抗 +15' },
-  f_feast: { name: '部族狂歡晚宴', icon: 'sandbox_1_food_42', need: { supermeat: 1, horn: 1, rice: 2, pepper: 1 }, buff: { atk: .2, hpp: 20, mf: 40 }, t: '攻擊 +20%、生命 +20%、稀有掉落 +40%' },
+  f_yan: { name: '炎國荒地菜肉酮', icon: 'sandbox_1_food_38', need: { pepper: 2, beef: 1, mushroom: 1 }, buff: { atk: .15, crit: 5 }, t: '攻擊力 +15%、暴擊率 +5%', chef: 1 },
+  f_eastern: { name: '東國納米割烹', icon: 'sandbox_1_food_28', need: { crab: 1, mushroom: 1, flower: 1 }, buff: { mf: 30, gold: 30 }, t: '稀有掉落 +30%、龍門幣 +30%', chef: 1 },
+  f_laterano: { name: '拉特蘭聖音湯醇', icon: 'sandbox_1_food_33', need: { dragon: 1, egg: 1, licorice: 1 }, buff: { regen: 12, res: 15 }, t: '每秒回復 12 生命、法抗 +15', chef: 1 },
+  f_feast: { name: '部族狂歡晚宴', icon: 'sandbox_1_food_42', need: { supermeat: 1, horn: 1, rice: 2, pepper: 1 }, buff: { atk: .2, hpp: 20, mf: 40 }, t: '攻擊 +20%、生命 +20%、稀有掉落 +40%', chef: 1 },
+  f_gumi: { name: '古米特製大鍋燉', icon: 'sandbox_1_food_0', need: { beef: 2, pepper: 1, mushroom: 1, shell: 1 }, buff: { physP: 12, artsP: 12, dr: 6 }, t: '物理／法術強度 +12%、傷害減免 +6%', chef: 1 },
 };
 for (const [id, f] of Object.entries(FOODS)) CONSUM[id] = { name: f.name, icon: f.icon, food: 1, heal: .25, cd: 5, desc: `料理：回復 25% 生命，10 分鐘內${f.t}（料理效果同時只能有一種）。` };
 CONSUM.cage = { name: '捕獵籠', icon: 'sandbox_1_tactical_20', price: 80, cage: 1, cd: 1, desc: '對附近生命較低的狩獵物使用（按 G 或放進腰包），有機率捕獲帶回家園獸欄。生命越低越容易成功。' };

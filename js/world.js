@@ -28,6 +28,12 @@ export const WAYPOINTS = [{ id: 'camp', name: '前進營地', x: 19, y: 70 }, { 
   { id: 'w2', name: '切城外圍', x: 92, y: 64 }, { id: 'w2b', name: '中央廣場', x: 122, y: 92 }, { id: 'w3', name: '凍原營火', x: 166, y: 84 }, { id: 'w3b', name: '廢棄車站', x: 196, y: 58 },
   { id: 'w4', name: '倫蒂尼姆外城', x: 186, y: 154 }, { id: 'w4b', name: '蒸汽工廠區', x: 192, y: 196 }, { id: 'w5', name: '騎士驛站', x: 148, y: 172 }, { id: 'w5b', name: '競技場外圍', x: 128, y: 210 },
   { id: 'w6', name: '漁村廢墟', x: 92, y: 166 }, { id: 'w6b', name: '燈塔岬角', x: 70, y: 208 }, { id: 'w7', name: '山門', x: 40, y: 166 }, { id: 'w7b', name: '雲海亭', x: 18, y: 190 }];
+// 各區簡易營地：首次抵達需消耗前哨信標＋龍門幣＋當地素材開設；開設後可傳送，半徑 SAFE_R 格內敵人不刷新、無法靠近、不造成傷害
+export const SAFE_R = 8;
+export const OUTPOSTS = [{ id: 'o1', zone: 1, name: '外環前哨營', x: 30, y: 30 }, { id: 'o2', zone: 2, name: '切城前哨營', x: 108, y: 40 }, { id: 'o3', zone: 3, name: '凍原前哨營', x: 182, y: 100 },
+  { id: 'o4', zone: 4, name: '維多利亞前哨營', x: 204, y: 172 }, { id: 'o5', zone: 5, name: '卡西米爾前哨營', x: 140, y: 192 }, { id: 'o6', zone: 6, name: '伊比利亞前哨營', x: 96, y: 192 }, { id: 'o7', zone: 7, name: '大炎前哨營', x: 34, y: 196 }];
+OUTPOSTS.forEach(o => WAYPOINTS.push({ id: o.id, name: o.name, x: o.x, y: o.y, outpost: o }));
+export const inSafe = (G, px, py) => { for (const o of OUTPOSTS) if (G.S.wp[o.id] && Math.hypot(px / 64 - o.x - .5, py / 64 - o.y - .5) < SAFE_R) return o; return null; };
 
 // 區域邊界帶雜訊
 export function zoneIndexAt(tx, ty) {
@@ -55,7 +61,7 @@ export function genWorld(seed = 20261206) {
   const isReserved = (x, y) => reserved.some(r => Math.hypot(x - r.x, y - r.y) < r.r);
   reserved.push({ x: CAMP.x, y: CAMP.y, r: 10 });
   BOSSES.forEach(b => reserved.push({ x: b.x, y: b.y, r: 9 }));
-  WAYPOINTS.forEach(w => reserved.push({ x: w.x, y: w.y, r: 4 }));
+  WAYPOINTS.forEach(w => reserved.push({ x: w.x, y: w.y, r: w.outpost ? SAFE_R + 3 : 4 }));
   const homeArea = (x, y) => x >= HOME.x0 - 2 && x <= HOME.x1 + 2 && y >= HOME.y0 - 3 && y <= HOME.y1 + 2;
 
   for (let x = 0; x < W; x++) { block[idx(x, 0)] = block[idx(x, H - 1)] = 1; }
@@ -124,7 +130,7 @@ export function genWorld(seed = 20261206) {
       else if (r < .006) put('deadtree', x, y);
       else if (r < .012) put('rock', x, y);
       else if (r < .02) put('crystal', x, y);
-      else if (road[idx(x, y)] === 0 && Math.max(road[idx(x + 2, y)], road[idx(x - 2, y)], road[idx(x, y + 2)], road[idx(x, y - 2)]) > .3 && r < .07) put(rnd() < .5 ? 'container' : 'barrier', x, y);
+      else if (road[idx(x, y)] === 0 && Math.max(road[idx(x + 2, y)], road[idx(x - 2, y)], road[idx(x, y + 2)], road[idx(x, y - 2)]) > .3 && r < .07) put(rnd() < .5 ? 'container' : 'barrier', x, y, rnd() < .5 ? 0 : 0);
       else if (r < .03 && dens < .35) put('container', x, y);
       else if (r < .09) deco('shrub', x, y);
       else if (r < .11) deco('pebble', x, y);
@@ -143,7 +149,7 @@ export function genWorld(seed = 20261206) {
       else if (r < .022) put('bunker', x, y, 1);
       else if (r < .07) deco('drift', x, y);
     } else if (z === 4) {   // 維多利亞：紅磚工廠、蒸汽管線、煤氣燈、霧
-      if (dens > .58 && r < .05) put('brick', x, y, 1, { hgt: 2 + rnd() * 3 });
+      if (dens > .58 && r < .05) put('brick', x, y, 2, { hgt: 2 + rnd() * 3 });
       else if (r < .012) put('pipe', x, y, 0, { a: rnd() < .5 ? 0 : 1 });
       else if (r < .018) put('gaslamp', x, y);
       else if (r < .024) put('container', x, y);
@@ -162,7 +168,7 @@ export function genWorld(seed = 20261206) {
     } else if (z === 6) {   // 伊比利亞：黑礁、海嗣增生、沉船、漁村殘骸
       if (dens > .6 && r < .05) put('coral', x, y);
       else if (r < .016) put('blackrock', x, y);
-      else if (r < .02) put('wreck', x, y, 1);
+      else if (r < .02) put('wreck', x, y, 2);
       else if (r < .026) put('hut', x, y, 1);
       else if (r < .03) put('crystal', x, y);
       else if (r < .08) deco('pebble', x, y);
@@ -170,15 +176,15 @@ export function genWorld(seed = 20261206) {
       if (dens > .62 && r < .06) put('karst', x, y, 1);
       else if (r < .014) put('ypine', x, y);
       else if (r < .018) put('lantern', x, y);
-      else if (r < .022) put('pagoda', x, y, 1);
+      else if (r < .022) put('pagoda', x, y, 2);
       else if (r < .028) put('rock', x, y);
       else if (r < .08) deco('grass', x, y);
     }
   }
   // 伊比利亞燈塔、大炎樓閣（地標）
-  put('lighthouse', 64, 232, 1); put('pagoda', 30, 176, 1); put('pagoda', 14, 200, 1);
+  put('lighthouse', 64, 232, 2); put('pagoda', 30, 176, 2, { big: 1 }); put('pagoda', 14, 200, 2, { big: 1 });
   // 凍原鐵路（裝飾）與廢棄車廂
-  for (let x = 153; x < W - 2; x++) { const y = 58 + Math.round(Math.sin(x * .05) * 3); objs.push({ k: 'rail', x, y, z: 3, v: rnd(), deco: 1 }); road[idx(x, y)] = Math.max(road[idx(x, y)], .35); if (x % 17 === 0 && !isReserved(x, y - 2)) put('traincar', x, y - 2, 0); }
+  for (let x = 153; x < W - 2; x++) { const y = 58 + Math.round(Math.sin(x * .05) * 3); objs.push({ k: 'rail', x, y, z: 3, v: rnd(), deco: 1 }); road[idx(x, y)] = Math.max(road[idx(x, y)], .35); if (x % 17 === 0 && !isReserved(x, y - 2)) put('traincar', x, y - 2, 1); }
   // 營地：羅德島帳篷、補給、營火、旗幟、登陸艦船體
   const campObjs = [['tent', -4, -3], ['tent', 4, -4], ['crates', -6, 2], ['crates', 6, 3], ['fire', 0, 0], ['banner', 0, -6], ['tent', -3, 5], ['hull', 0, -9]];
   campObjs.forEach(([k, dx, dy]) => { const x = CAMP.x + dx, y = CAMP.y + dy; if (k === 'hull') { for (let i = -5; i <= 5; i++) for (let j = -1; j <= 1; j++) block[idx(x + i, y + j)] = 1; } else block[idx(x, y)] = k === 'fire' ? 0 : 1; objs.push({ k, x, y, z: 0, v: rnd() }); });
@@ -208,6 +214,12 @@ export function genWorld(seed = 20261206) {
     const x = 3 + Math.floor(rnd() * (W - 6)), y = 3 + Math.floor(rnd() * (H - 6));
     const z = zone[idx(x, y)]; if (!z || !free(x, y, 0) || isReserved(x, y) || chests.some(p => Math.hypot(p.x - x, p.y - y) < 9)) continue;
     block[idx(x, y)] = 1; chests.push({ x, y, z, lv: lvAt(x, y, z), rare: rnd() < .15 });
+  }
+  // 前哨營地：清出空地並擺上帳篷、補給箱、營火、旗幟
+  for (const o of OUTPOSTS) {
+    for (let i = objs.length - 1; i >= 0; i--) if (Math.hypot(objs[i].x - o.x, objs[i].y - o.y) < 6.5) objs.splice(i, 1);
+    for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) { const X = o.x + i, Y = o.y + j; if (X > 0 && Y > 0 && X < W - 1 && Y < H - 1 && Math.hypot(i, j) < 6.5 && block[idx(X, Y)] === 1) block[idx(X, Y)] = 0; }
+    [['tent', -3, -2], ['tent', 3, -2], ['crates', -3, 2], ['fire', 0, 2], ['banner', 2, 3]].forEach(([k, dx, dy]) => { const x = o.x + dx, y = o.y + dy; if (k !== 'fire') block[idx(x, y)] = 1; objs.push({ k, x, y, z: o.zone, v: rnd(), op: 1 }); });
   }
   return { block, zone, objs, packs, herds, chests, roadPts, road, street, idx, W, H };
 }
