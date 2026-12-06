@@ -7,7 +7,7 @@ import { CELL, SIZE, SpineAtlas } from './spine.js';
 const U = 1 / TILE;                       // 像素 → 世界單位（1 格 = 1）
 export const R = {};
 let G, renderer, scene, camera, sun, hemi, overlay, octx, atlasTex, VW = 0, VH = 0;
-const cam = R.cam = { yaw: Math.PI * .25, pitch: .92, dist: 15, tx: 0, tz: 0, shake: 0 };
+const cam = R.cam = { yaw: Math.PI * .25, pitch: .42, dist: 10, tx: 0, tz: 0, shake: 0 };
 
 // 地形高度（純視覺，碰撞仍為 2D 格子）
 export function heightAt(tx, ty) {
@@ -23,8 +23,8 @@ R.init = (game) => {
   G = game;
   const glc = document.getElementById('gl');
   renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(1, devicePixelRatio || 1));
+  renderer.shadowMap.enabled = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   scene = new THREE.Scene();
@@ -41,12 +41,16 @@ R.init = (game) => {
   R.spriteMatT = new THREE.MeshBasicMaterial({ map: atlasTex, alphaTest: .1, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false });
   buildTerrain(); buildObjects();
   addEventListener('resize', resize); resize();
-  // 鏡頭操作：中鍵拖曳旋轉、滾輪縮放
+  // 鏡頭操作：點擊畫面鎖定滑鼠後，移動滑鼠自由轉動視角（第三人稱）；Esc 解除。未鎖定時仍可中鍵拖曳、滾輪縮放
   let drag = null;
+  R.locked = false;
+  document.addEventListener('pointerlockchange', () => { R.locked = document.pointerLockElement === overlay; });
+  overlay.addEventListener('mousedown', e => { if (!R.locked && e.button === 0 && !G.ui?.cur && !G.paused) overlay.requestPointerLock?.(); });
+  addEventListener('mousemove', e => { if (!R.locked) return; cam.yaw -= e.movementX * .0026 * (G.sens || 1); cam.pitch = Math.max(.04, Math.min(1.3, cam.pitch + e.movementY * .0022 * (G.sens || 1))); });
   overlay.addEventListener('mousedown', e => { if (e.button === 1) { drag = { x: e.clientX, y: e.clientY }; e.preventDefault(); } });
-  addEventListener('mousemove', e => { if (!drag) return; cam.yaw -= (e.clientX - drag.x) * .006; cam.pitch = Math.max(.45, Math.min(1.35, cam.pitch + (e.clientY - drag.y) * .004)); drag = { x: e.clientX, y: e.clientY }; });
+  addEventListener('mousemove', e => { if (!drag) return; cam.yaw -= (e.clientX - drag.x) * .006; cam.pitch = Math.max(.04, Math.min(1.3, cam.pitch + (e.clientY - drag.y) * .004)); drag = { x: e.clientX, y: e.clientY }; });
   addEventListener('mouseup', e => { if (e.button === 1) drag = null; });
-  overlay.addEventListener('wheel', e => { cam.dist = Math.max(9, Math.min(34, cam.dist * (e.deltaY > 0 ? 1.1 : .9))); e.preventDefault(); }, { passive: false });
+  overlay.addEventListener('wheel', e => { cam.dist = Math.max(4, Math.min(30, cam.dist * (e.deltaY > 0 ? 1.1 : .9))); e.preventDefault(); }, { passive: false });
 };
 function resize() { VW = innerWidth; VH = innerHeight; renderer.setSize(VW, VH); camera.aspect = VW / VH; camera.updateProjectionMatrix(); const d = Math.min(2, devicePixelRatio || 1); overlay.width = VW * d; overlay.height = VH * d; overlay.style.width = VW + 'px'; overlay.style.height = VH + 'px'; R.dpr = d; }
 
@@ -100,11 +104,12 @@ function buildTerrain() {
 
 // ───────── 場景物件（低多邊形，大量使用 InstancedMesh） ─────────
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+R.occ = [];
 function inst(geo, mat, list, fn, shadow = true) {
   if (!list.length) return;
   const m = new THREE.InstancedMesh(geo, mat, list.length); const d = new THREE.Object3D(), c = new THREE.Color();
   list.forEach((o, i) => { d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); const col = fn(o, d); d.updateMatrix(); m.setMatrixAt(i, d.matrix); if (col) m.setColorAt(i, c.set(col)); });
-  m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; scene.add(m); return m;
+  m.castShadow = shadow; m.receiveShadow = true; m.instanceMatrix.needsUpdate = true; scene.add(m); if (shadow) R.occ.push(m); return m;
 }
 function buildObjects() {
   const objs = G.world.objs, by = k => objs.filter(o => o.k === k);
@@ -307,7 +312,7 @@ const iconTex = new Map();
 function texOf(src) { let t = iconTex.get(src); if (!t) { t = new THREE.TextureLoader().load(src); t.colorSpace = THREE.SRGBColorSpace; iconTex.set(src, t); } return t; }
 
 // ───────── 主繪製 ─────────
-let frame = 0, lastT = 0;
+let frame = 0, lastT = 0; const occRay = new THREE.Raycaster(), occO = new THREE.Vector3(), occV = new THREE.Vector3();
 R.render = () => {
   frame++;
   const P = G.P, t = G.t, dt = Math.min(.05, t - lastT); lastT = t;
@@ -316,8 +321,14 @@ R.render = () => {
   const px = P.x * U, pz = P.y * U, ph = R.h(P.x, P.y);
   cam.tx += (px - cam.tx) * .15; cam.tz += (pz - cam.tz) * .15; cam.th = (cam.th ?? ph) + (ph - (cam.th ?? ph)) * .1;
   const sx = cam.shake ? (Math.random() - .5) * cam.shake * .02 : 0, sy = cam.shake ? (Math.random() - .5) * cam.shake * .02 : 0; cam.shake *= .86; if (cam.shake < .3) cam.shake = 0;
-  camera.position.set(cam.tx + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist + sx, cam.th + Math.sin(cam.pitch) * cam.dist + sy, cam.tz + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist);
-  camera.lookAt(cam.tx, cam.th + .8, cam.tz);
+  // 防遮擋：從角色往鏡頭打射線，撞到岩石／建築就把鏡頭拉近（每 3 幀檢查一次）
+  const lookY = cam.th + 1.2 + (1 - Math.min(1, cam.pitch)) * .9, dirV = occV.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+  if (frame % 3 === 0) { occRay.set(occO.set(cam.tx, lookY, cam.tz), dirV); occRay.far = cam.dist; const h = occRay.intersectObjects(R.occ, false)[0]; cam.want = h ? Math.max(2.2, h.distance - .6) : cam.dist; }
+  cam.cur = Math.min(cam.want ?? cam.dist, (cam.cur ?? cam.dist) + (cam.want < (cam.cur ?? 0) ? 99 : dt * 8));
+  const dd = Math.min(cam.dist, cam.cur);
+  camera.position.set(cam.tx + dirV.x * dd + sx, lookY + dirV.y * dd - .4 * dd / cam.dist + sy, cam.tz + dirV.z * dd);
+  { const gy = R.h(camera.position.x / U, camera.position.z / U) + .6; if (camera.position.y < gy) camera.position.y = gy; }
+  camera.lookAt(cam.tx, lookY, cam.tz);
   sun.position.set(cam.tx - 14, cam.th + 30, cam.tz - 8); sun.target.position.set(cam.tx, cam.th, cam.tz);
   // 區域氛圍
   const z = G.zone, fogC = [0xa8b8a0, 0xa9b59a, 0x6e6560, 0xc8d6e2][z], fogN = [30, 30, 20, 18][z], fogF = [70, 70, 52, 50][z];
@@ -402,6 +413,8 @@ const v3 = new THREE.Vector3();
 R.project = (px, py, hgt = 0) => { v3.set(px * U, R.h(px, py) + hgt, py * U).project(camera); return [(v3.x + 1) / 2 * VW, (1 - v3.y) / 2 * VH, v3.z < 1]; };
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 R.mouseWorld = (mx, my) => {
+  // 鎖定視角時：瞄準點＝角色正前方（鏡頭朝向）
+  if (R.locked) { const P = G.P, a = R.camAxes(); return { x: P.x + a.fx * 420, y: P.y + a.fy * 420 }; }
   ndc.set(mx / VW * 2 - 1, -(my / VH) * 2 + 1); ray.setFromCamera(ndc, camera);
   const hits = R.terrain ? ray.intersectObject(R.terrain, false) : [];
   if (hits.length) return { x: hits[0].point.x / U, y: hits[0].point.z / U };
@@ -451,5 +464,5 @@ function drawOverlay() {
   if (P.hurtT > 0) { c.fillStyle = `rgba(200,20,20,${P.hurtT * .45})`; c.fillRect(0, 0, VW, VH); }
   if (P.hp / G.st.maxHp < .25 && !P.dead) { const a = .18 + Math.sin(t * 6) * .08; const g2 = c.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * .3, VW / 2, VH / 2, Math.max(VW, VH) * .7); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, `rgba(180,0,0,${a})`); c.fillStyle = g2; c.fillRect(0, 0, VW, VH); }
   // 準星
-  if (!G.ui?.blocking) { const m = G.mouse; c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.5; c.beginPath(); c.arc(m.x, m.y, 9, 0, 7); c.moveTo(m.x - 15, m.y); c.lineTo(m.x - 5, m.y); c.moveTo(m.x + 5, m.y); c.lineTo(m.x + 15, m.y); c.stroke(); }
+  if (!G.ui?.blocking) { const m = R.locked ? { x: VW / 2, y: VH / 2 } : G.mouse; c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.5; c.beginPath(); c.arc(m.x, m.y, 9, 0, 7); c.moveTo(m.x - 15, m.y); c.lineTo(m.x - 5, m.y); c.moveTo(m.x + 5, m.y); c.lineTo(m.x + 15, m.y); c.stroke(); }
 }

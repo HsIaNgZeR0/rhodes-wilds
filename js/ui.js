@@ -104,7 +104,7 @@ function buildSkills() {
 // ───────── 面板 ─────────
 const modal = $('#modal');
 UI.toggle = name => UI.cur === name ? UI.close() : UI.openPanel(name);
-UI.openPanel = name => { UI.cur = name; G.paused = !name.startsWith('npc_') && name !== 'bag' && name !== 'home'; render(); modal.style.display = 'flex'; hideTip(); if (name.startsWith('npc_') && !G.S.intro) G.S.intro = 1; };
+UI.openPanel = name => { if (document.pointerLockElement) document.exitPointerLock(); UI.cur = name; G.paused = !name.startsWith('npc_') && name !== 'bag' && name !== 'home'; render(); modal.style.display = 'flex'; hideTip(); if (name.startsWith('npc_') && !G.S.intro) G.S.intro = 1; };
 UI.open = n => UI.openPanel(n);
 UI.close = () => { UI.cur = null; G.paused = false; modal.style.display = 'none'; hideTip(); G.save(); };
 UI.onKey = (k, e) => {
@@ -209,7 +209,7 @@ function helpPanel(head) {
   return head('羅德島：荒原行者', '方舟主題開放世界動作刷寶') + `<div class="help"><div><h3>操作</h3>
   <p><kbd>W A S D</kbd> 移動　<kbd>左鍵</kbd>（按住）朝游標攻擊　<kbd>空白鍵</kbd>／<kbd>右鍵</kbd> 翻滾閃避（無敵）</p>
   <p><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 技能（消耗技力，技力會自動回復、攻擊命中也會回復）　<kbd>1–4</kbd> 腰包藥品</p>
-  <p><kbd>Z</kbd><kbd>X</kbd>／按住<kbd>滑鼠中鍵</kbd>拖曳 旋轉鏡頭　<kbd>滾輪</kbd> 縮放</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
+  <p><b>點一下畫面</b>鎖定滑鼠後，移動滑鼠自由轉動視角（像薩爾達），攻擊與技能朝鏡頭前方並自動鎖定附近敵人；<kbd>Esc</kbd> 解除鎖定。　<kbd>Z</kbd><kbd>X</kbd>／<kbd>滑鼠中鍵</kbd>拖曳 也能轉　<kbd>滾輪</kbd> 縮放</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
   <div><h3>玩法</h3><p>從營地出發，往東穿越三個區域：龍門外環荒野 → 切城廢墟 → 烏薩斯凍原，越往東越強。擊敗敵人可獲得經驗、龍門幣、素材與裝備（普通／精良／稀有／史詩／傳說）。金色名牌的是精英敵人，掉落更好的東西。</p>
   <p>等級 20、40 需要精英化才能繼續升級，精英化也會解鎖新技能。裝備可以到年那裡強化，最高 +15。</p>
   <p>傷害分為<b style="color:#fff">物理</b>（受防禦減免）和<b style="color:#c79bff">法術</b>（受法抗百分比減免），和本家一樣。</p></div>
