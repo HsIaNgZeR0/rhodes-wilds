@@ -662,7 +662,7 @@ G.step = dt => {
   }
   // 敵人
   for (const en of G.enemies) updateEnemy(en, dt);
-  managePacks(dt);
+  G._packElapsed = (G._packElapsed || 0) + dt; if (G._packElapsed >= .2) { managePacks(G._packElapsed); G._packElapsed = 0; }
   // 投射物
   for (const p of G.projs) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
@@ -703,7 +703,7 @@ G.step = dt => {
   G.ui?.tick(dt);
 };
 
-G.render = () => { R.render(); G.drawMinimap(); };
+G.render = () => { R.render(); const now = performance.now(); if (!G._minimapAt || now - G._minimapAt >= 100) { G.drawMinimap(); G._minimapAt = now; } };
 G.img = src => { const i = new Image(); i.src = src; return i; };
 
 // ───────── 小地圖 ─────────

@@ -70,7 +70,7 @@ export class SpineAtlas {
     slot.play(opt.anim || ['Idle', 'Relax', 'Default']);
     return slot;
   }
-  update(dt) {
+  update(dt) { this.elapsed = (this.elapsed || 0) + dt; if (this.drawn && this.elapsed < 1 / 30) return; dt = this.elapsed; this.elapsed = 0; this.drawn = true;
     const gl = this.gl, r = this.renderer, T = this.three;
     T.setRenderTarget(this.rt); const fb = T.properties.get(this.rt).__webglFramebuffer;
     T.resetState(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
