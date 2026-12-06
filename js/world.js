@@ -286,12 +286,12 @@ export class Ground {
     }
     this.previews.set(key, c); if (this.previews.size > 64) this.previews.delete(this.previews.keys().next().value); return c;
   }
-  prewarm(cam, vw, vh) {
+  prewarm(cam, vw, vh, vis) {
     const cx0 = Math.floor(cam.x / CPX) - 1, cy0 = Math.floor(cam.y / CPX) - 1, cx1 = Math.floor((cam.x + vw) / CPX) + 1, cy1 = Math.floor((cam.y + vh) / CPX) + 1;
     this.cacheLimit = Math.max(48, Math.min(160, (cx1 - cx0 + 1) * (cy1 - cy0 + 1)));
     for (const [key, p] of this.pending) if (p.cx < cx0 || p.cx > cx1 || p.cy < cy0 || p.cy > cy1) this.pending.delete(key);
     const cells = [], mx = (cx0 + cx1) / 2, my = (cy0 + cy1) / 2;
-    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) cells.push({ cx, cy, d: Math.abs(cx - mx) + Math.abs(cy - my) });
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (!vis || vis(cx, cy)) cells.push({ cx, cy, d: Math.abs(cx - mx) + Math.abs(cy - my) });
     cells.sort((a, b) => a.d - b.d).forEach(p => this.queueChunk(p.cx, p.cy));
   }
   chunk(cx, cy) {
@@ -355,16 +355,16 @@ export class Ground {
     if (this.cache.size > this.cacheLimit) this.cache.delete(this.cache.keys().next().value);
     return c;
   }
-  draw(ctx, cam, vw, vh) {
+  draw(ctx, cam, vw, vh, vis) {
     const cx0 = Math.floor(cam.x / CPX), cy0 = Math.floor(cam.y / CPX), cx1 = Math.floor((cam.x + vw) / CPX), cy1 = Math.floor((cam.y + vh) / CPX);
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
-      if (cx < 0 || cy < 0 || cx * CH >= W || cy * CH >= H) continue;
+      if (cx < 0 || cy < 0 || cx * CH >= W || cy * CH >= H || vis && !vis(cx, cy)) continue;
       const key = cx + ',' + cy, c = this.cache.get(key);
       if (c) { this.cache.delete(key); this.cache.set(key, c); }
       else this.queueChunk(cx, cy);
       ctx.drawImage(c || this.preview(cx, cy), cx * CPX - cam.x, cy * CPX - cam.y, CPX + 1.5, CPX + 1.5);
     }
-    this.prewarm(cam, vw, vh);
+    this.prewarm(cam, vw, vh, vis);
   }
 }
 function drawWater(g, px, py, z, w, x, y) {

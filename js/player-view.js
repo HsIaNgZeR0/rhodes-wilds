@@ -1,7 +1,8 @@
 // 正上／正下保留原本左右朝向，避免浮點誤差造成突然翻面。
 export function playerFacing(previous, dx, dy) {
-  const length = Math.hypot(dx, dy);
-  return length > 0 && Math.abs(dx) / length > .18 ? (dx > 0 ? 1 : -1) : (previous === -1 ? -1 : 1);
+  // 等角視角：畫面上的左右＝世界 x − y
+  const sx = dx - dy, length = Math.hypot(sx, (dx + dy) * .5);
+  return length > 0 && Math.abs(sx) / length > .18 ? (sx > 0 ? 1 : -1) : (previous === -1 ? -1 : 1);
 }
 // 玩家以骨架根節點落地、以頭部骨架統一身高，武器長度不改變角色身形。
 export function spriteLayout(info, fit, rooted, cell = 128, foot = 16) {

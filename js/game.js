@@ -229,7 +229,7 @@ G.dealToEnemy = (en, raw, type, o = {}) => {
   // 盾牌正面減傷；出手／硬直時與繞背皆可突破。
   if (en.style?.heavy && !broken && en.state === 'idle' && inArc(en, G.P, en.ang || 0, Infinity, Math.PI * .85)) dmg *= .7;
   if (applyPressure(en, o.impact ?? (o.skill ? 28 : 10), G.t)) {
-    G.texts.push({ x: en.x, y: en.y - 110, v: '破勢！', c: '#7feaff', label: true, t: 0 });
+    G.texts.push({ x: en.x, y: en.y, h: 110, v: '破勢！', c: '#7feaff', label: true, t: 0 });
     G.fx.push({ k: 'ring', x: en.x, y: en.y, R: 85, t: 0, d: .3, c: '#7feaff' });
   }
   const crit = !o.noCrit && rnd() * 100 < st.crit; if (crit) dmg *= st.critDmg / 100;
@@ -243,7 +243,7 @@ G.dealToEnemy = (en, raw, type, o = {}) => {
   if (o.stun) en.stun = Math.max(en.stun, o.stun * (en.boss ? .3 : 1));
   if (o.freeze) en.stun = Math.max(en.stun, o.freeze * (en.boss ? .3 : 1));
   if (!o.noKb && !en.boss) { const a = Math.atan2(en.y - G.P.y, en.x - G.P.x); en.kx = Math.cos(a) * (o.kb || 120); en.ky = Math.sin(a) * (o.kb || 120); }
-  G.texts.push({ x: en.x + (rnd() - .5) * 20, y: en.y - 70, v: dmg, c: type === 'arts' ? '#c79bff' : type === 'true' ? '#ffffff' : crit ? '#ffcf3a' : '#ffffff', big: crit, t: 0 });
+  G.texts.push({ x: en.x + (rnd() - .5) * 20, y: en.y, h: 70, v: dmg, c: type === 'arts' ? '#c79bff' : type === 'true' ? '#ffffff' : crit ? '#ffcf3a' : '#ffffff', big: crit, t: 0 });
   if (st.leech) G.heal(dmg * st.leech / 100, true);
   if (crit && st.leg.has('vamp')) G.heal(st.maxHp * .02, true);
   G.P.sp = Math.min(100, G.P.sp + (o.skill ? 0 : .8));
@@ -260,16 +260,16 @@ G.chain = (from, dmg) => {
     hit.add(nx); G.dealToEnemy(nx, dmg, 'arts', { noChain: true }); cur = nx;
   }
 };
-G.heal = (v, quiet) => { const P = G.P; if (P.dead) return; v *= 1 + (G.st.healIn || 0) / 100; const h = Math.min(G.st.maxHp - P.hp, v); if (h <= 0) return; P.hp += h; if (!quiet || h > 30) G.texts.push({ x: P.x, y: P.y - 90, v: '+' + Math.round(h), c: '#6dff8f', t: 0 }); };
+G.heal = (v, quiet) => { const P = G.P; if (P.dead) return; v *= 1 + (G.st.healIn || 0) / 100; const h = Math.min(G.st.maxHp - P.hp, v); if (h <= 0) return; P.hp += h; if (!quiet || h > 30) G.texts.push({ x: P.x, y: P.y, h: 90, v: '+' + Math.round(h), c: '#6dff8f', t: 0 }); };
 G.hurtPlayer = (raw, type, src) => {
   const P = G.P, st = G.st; if (P.dead || inSafe(G, P.x, P.y)) return false;
   if (P.iframe > 0) {
-    if (perfectEvade(P, G.t)) { G.texts.push({ x: P.x, y: P.y - 110, v: '精準閃避 · 反擊就緒', c: '#7feaff', label: true, t: 0 }); G.fx.push({ k: 'ring', x: P.x, y: P.y, R: 90, t: 0, d: .35, c: '#7feaff' }); }
+    if (perfectEvade(P, G.t)) { G.texts.push({ x: P.x, y: P.y, h: 110, v: '精準閃避 · 反擊就緒', c: '#7feaff', label: true, t: 0 }); G.fx.push({ k: 'ring', x: P.x, y: P.y, R: 90, t: 0, d: .35, c: '#7feaff' }); }
     return false;
   }
   let d = type === 'phys' ? raw * raw / (raw + st.def) : type === 'arts' ? raw * (1 - st.res / 100) : raw;
   d = Math.round(d * (1 - (st.dr || 0) / 100)); P.hp -= d; P.hurtT = .25; G.shake(4);
-  G.texts.push({ x: P.x, y: P.y - 100, v: d, c: '#ff5a5a', t: 0 });
+  G.texts.push({ x: P.x, y: P.y, h: 100, v: d, c: '#ff5a5a', t: 0 });
   G.sfx('hurt');
   if (st.leg.has('thorn') && src && !src.dead) G.dealToEnemy(src, st.def * .6, 'true', { noCrit: true, noKb: true, noChain: true });
   if (P.hp <= 0) {
@@ -327,7 +327,7 @@ G.attack = () => {
     G.defer(() => {
       if (P.dead) return;
       const arc = op.arc * (beat.step === 3 ? 1.2 : 1), R = range + (beat.step === 3 ? 55 : 30);
-      G.fx.push({ k: 'slash', x: P.x, y: P.y - 40, a: ang, arc, R, t: 0, d: .22, c: beat.counter ? '#7feaff' : beat.step === 3 ? '#ffd35a' : op.heavy ? '#9fe6ff' : '#ffffff' });
+      G.fx.push({ k: 'slash', x: P.x, y: P.y, h: 40, a: ang, arc, R, t: 0, d: .22, c: beat.counter ? '#7feaff' : beat.step === 3 ? '#ffd35a' : op.heavy ? '#9fe6ff' : '#ffffff' });
       for (const e of G.enemies) {
         if (e.dead || !e.ready) continue; const dd = dist(e, P); if (dd > R + e.r) continue;
         let da = Math.abs(((Math.atan2(e.y - P.y, e.x - P.x) - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da > arc / 2 && dd > e.r + 30) continue;
@@ -363,7 +363,7 @@ G.cast = i => {
   P.ang = ang; P.aimX = Math.cos(ang); P.aimY = Math.sin(ang); P.face = playerFacing(P.face, P.aimX, P.aimY);
   P.battle?.play(i === 1 && P.battle.find('Skill_2') && sk.kind !== 'buff' ? 'Skill_2' : 'Skill', false, 1.4, 'Idle'); P.act = .3;
   G.sfx('skill'); G.fx.push({ k: 'ring', x: P.x, y: P.y, R: 120, t: 0, d: .4, c: '#ffd35a' });
-  G.texts.push({ x: P.x, y: P.y - 150, v: sk.name, c: '#ffd35a', t: 0, big: true, label: true });
+  G.texts.push({ x: P.x, y: P.y, h: 150, v: sk.name, c: '#ffd35a', t: 0, big: true, label: true });
   if (st.leg.has('echo')) P.echoUntil = G.t + 4;
   const dur = (sk.dur || 0) * lvM;
   const A = st.atk * lvM;
@@ -378,8 +378,8 @@ G.cast = i => {
       for (let s = 0; s < steps; s++) G.defer(() => { moveEnt(P, dx, dy); for (const e of G.enemies) if (!e.dead && !hit.has(e) && dist(e, P) < 80 + e.r) { hit.add(e); G.dealToEnemy(e, A * sk.mult, 'phys', { stun: sk.stun, skill: true, kb: 200 }); } G.fx.push({ k: 'after', x: P.x, y: P.y, t: 0, d: .25 }); }, s * 14);
       break;
     }
-    case 'cone': for (let h = 0; h < 2; h++) G.defer(() => { G.fx.push({ k: 'slash', x: P.x, y: P.y - 40, a: ang, arc: 2.5, R: 270, t: 0, d: .3, c: h ? '#c79bff' : '#ff5a4a', w: 2 }); G.shake(8); for (const e of G.enemies) { if (e.dead) continue; const da = Math.abs(((Math.atan2(e.y - P.y, e.x - P.x) - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (dist(e, P) < 270 + e.r && da < 1.3) G.dealToEnemy(e, A * sk.mult, h ? 'arts' : 'phys', { skill: true, kb: 220 }); } }, 60 + h * 260); break;
-    case 'flurry': P.iframe = 1.3; for (let h = 0; h < sk.hits; h++) G.defer(() => { const near = G.enemies.filter(e => !e.dead && e.ready && dist(e, P) < 300).sort((a, b) => dist(a, P) - dist(b, P)); const e = near[h % Math.max(1, Math.min(3, near.length))]; if (!e) return; G.fx.push({ k: 'cut', x: e.x, y: e.y - 50, a: rnd() * 6.28, t: 0, d: .2 }); G.dealToEnemy(e, A * sk.mult, 'phys', { skill: true, noKb: true }); G.shake(2); }, h * 100); break;
+    case 'cone': for (let h = 0; h < 2; h++) G.defer(() => { G.fx.push({ k: 'slash', x: P.x, y: P.y, h: 40, a: ang, arc: 2.5, R: 270, t: 0, d: .3, c: h ? '#c79bff' : '#ff5a4a', w: 2 }); G.shake(8); for (const e of G.enemies) { if (e.dead) continue; const da = Math.abs(((Math.atan2(e.y - P.y, e.x - P.x) - ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (dist(e, P) < 270 + e.r && da < 1.3) G.dealToEnemy(e, A * sk.mult, h ? 'arts' : 'phys', { skill: true, kb: 220 }); } }, 60 + h * 260); break;
+    case 'flurry': P.iframe = 1.3; for (let h = 0; h < sk.hits; h++) G.defer(() => { const near = G.enemies.filter(e => !e.dead && e.ready && dist(e, P) < 300).sort((a, b) => dist(a, P) - dist(b, P)); const e = near[h % Math.max(1, Math.min(3, near.length))]; if (!e) return; G.fx.push({ k: 'cut', x: e.x, y: e.y, h: 50, a: rnd() * 6.28, t: 0, d: .2 }); G.dealToEnemy(e, A * sk.mult, 'phys', { skill: true, noKb: true }); G.shake(2); }, h * 100); break;
     case 'rain': for (let h = 0; h < 2; h++) G.defer(() => { for (let s = 0; s < 14; s++) G.fx.push({ k: 'sword', x: P.x + (rnd() - .5) * 480, y: P.y + (rnd() - .5) * 320, t: -rnd() * .2, d: .45 }); G.shake(6); for (const e of G.enemies) if (!e.dead && dist(e, P) < 270 + e.r) G.dealToEnemy(e, A * sk.mult, 'arts', { stun: sk.stun, skill: true, noKb: true }); }, 150 + h * 350); break;
   }
   G.refreshStats();
