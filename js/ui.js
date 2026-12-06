@@ -203,7 +203,7 @@ function stashPanel(head) {
 function bagPanel(n, head) {
   const S = G.S, st = G.st;
   const forge = n === 'npc_nian', shop = n === 'npc_jesica';
-  let title = forge ? head('年的鍛造台', '「要打得好用，就得敲得夠狠。」強化、分解與重鑄') : shop ? head('軍需處 · 傑西卡', '買賣裝備（右鍵直接出售）') : head('背包與裝備', '右鍵裝備／左鍵查看');
+  let title = forge ? head('年的鍛造台', '「要打得好用，就得敲得夠狠。」強化、分解與重鑄') : shop ? head('軍需處 · 傑西卡', G.touchMode ? '買賣裝備（長按直接出售）' : '買賣裝備（右鍵直接出售）') : head('背包與裝備', G.touchMode ? '點選查看，再按「裝備」' : '右鍵裝備／左鍵查看');
   const eq = SLOTS.map(([s, nm]) => { const it = S.equip[s]; return `<div class="eq-slot ${it ? 'r' + it.rar : ''}" data-eq="${s}" ${it ? `data-tip="item:${it.uid}"` : ''}>${it ? `<img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}` : `<span>${nm}</span>`}</div>`; }).join('');
   const stats = [['生命上限', st.maxHp], ['攻擊力', st.atk], ['防禦力', st.def], ['法術抗性', st.res], ['暴擊率', st.crit.toFixed(1) + '%'], ['暴擊傷害', Math.round(st.critDmg) + '%'], ['攻擊間隔', st.interval.toFixed(2) + 's'], ['移動速度', Math.round(st.move)], ['技力回復', st.spRegen.toFixed(1) + '/s'], ['生命竊取', st.leech.toFixed(1) + '%'], ['物理強度', '+' + st.physP.toFixed(1) + '%'], ['法術強度', '+' + st.artsP.toFixed(1) + '%'], ['物理穿透', st.physPen.toFixed(1) + '%'], ['法術穿透', Math.round(st.artsPen)], ['傷害減免', st.dr.toFixed(1) + '%'], ['冷卻縮減', st.cdr.toFixed(1) + '%'], ['受到治療', '+' + Math.round(st.healIn) + '%'], ['稀有掉落', '+' + Math.round(st.mf) + '%'], ['龍門幣掉落', '+' + Math.round(st.gold) + '%']];
   const bf = UI.bagF || 'all', shown = eqShown(S.bag), bagTabs = eqTabs(S.bag);
@@ -291,6 +291,7 @@ function potionPanel(head) {
 }
 function helpPanel(head) {
   return head('羅德島：荒原行者', '操作、戰鬥與系統說明') + tabRow('helppage', UI.helpPage || 'controls', [['controls', '操作'], ['combat', '戰鬥'], ['world', '探索與養成'], ['settings', '設定與存檔']]) + `<div class="help"><div><h3>操作</h3>
+  ${G.touchMode ? '<p><b>觸控（橫向）</b>：左半邊按住拖曳＝移動搖桿　右下大鍵按住＝攻擊（自動瞄準最近敵人）　周圍三顆＝技能　⟳＝翻滾　下方四格＝藥品　附近有對象時出現「互動」與「捕獲」鍵　雙指捏合＝縮放　腰包藥品可在調香師處設定</p>' : ''}
   <p><kbd>W A S D</kbd> 移動　<kbd>左鍵</kbd>（按住）朝游標攻擊　<kbd>空白鍵</kbd>／<kbd>右鍵</kbd> 翻滾閃避（無敵）</p>
   <p><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 技能（消耗技力，技力會自動回復、攻擊命中也會回復）　<kbd>1–4</kbd> 腰包藥品</p>
   <p><b>固定 43° 斜俯視</b>，角色直立、前後分層。滑鼠游標瞄準，<kbd>滾輪</kbd>以游標為中心縮放，<kbd>Home</kbd>回到玩家；WASD 依畫面方向移動。</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>

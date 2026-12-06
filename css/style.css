@@ -282,3 +282,57 @@ h3{font-size:16px;margin-bottom:8px}h4{margin:12px 0 6px;font-size:14px}
 .sk-up .mat img{width:22px;height:22px;object-fit:contain}.skrow .sk-up{display:flex;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}.sk-up .cost{flex:1}
 .camp-actions{flex-basis:240px}.camp-qty label{display:flex;align-items:center;gap:5px;font-size:11px;color:#a5b8c4}.camp-qty input{width:48px}.camp-actions>.camp-qty{gap:6px}
 @media(max-width:650px){.camp-actions{flex-basis:auto}}
+
+/* ───────── 手機／平板觸控（橫向） ───────── */
+#joyzone,#tatk,#tact,#tcap,#rotate{display:none}
+body.touch,body.touch #game{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.touch #hud{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+body.touch #joyzone{display:block;position:absolute;left:0;bottom:0;width:42vw;height:62vh;pointer-events:auto;touch-action:none}
+body.touch #joy{position:absolute;left:calc(86px + env(safe-area-inset-left));top:calc(100% - 96px);width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.05),rgba(255,255,255,.12));border:2px solid rgba(255,255,255,.22);opacity:.55;transition:opacity .15s}
+body.touch #joy.on{opacity:1}
+body.touch #joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f4f6f8,#9aa6b2);box-shadow:0 2px 8px #000a}
+body.touch #tatk,body.touch #tact,body.touch #tcap{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;color:#fff;font:700 13px 'Noto Sans TC',sans-serif;text-shadow:0 1px 3px #000}
+body.touch #tatk{display:flex;align-items:center;justify-content:center;right:calc(22px + env(safe-area-inset-right));bottom:22px;width:92px;height:92px;background:radial-gradient(circle at 40% 35%,rgba(255,211,90,.45),rgba(30,26,16,.85));border:2px solid var(--y);box-shadow:0 0 14px rgba(255,211,90,.35)}
+body.touch #tatk svg{width:46px;height:46px;fill:#ffe9a8}
+body.touch .press{transform:scale(.92);filter:brightness(1.3)}
+body.touch #tact{right:calc(190px + env(safe-area-inset-right));bottom:84px;min-width:64px;height:44px;border-radius:22px;padding:0 14px;background:rgba(20,60,72,.9);border:2px solid #7fd4ff}
+body.touch #tcap{right:calc(190px + env(safe-area-inset-right));bottom:140px;width:50px;height:50px;background:rgba(60,44,20,.9);border:2px solid #ff9b3d}
+body.touch #tact.show,body.touch #tcap.show{display:block}
+/* 右下技能弧形排列 */
+body.touch #actionbar{position:static;transform:none;padding:0;background:none;clip-path:none;display:contents}
+body.touch #skills{display:contents}
+body.touch .slot.skill,body.touch .slot.dodge{position:absolute;pointer-events:auto;width:58px;height:58px;border-radius:50%;touch-action:none}
+body.touch .slot.skill:nth-child(1){right:calc(128px + env(safe-area-inset-right));bottom:16px}
+body.touch .slot.skill:nth-child(2){right:calc(118px + env(safe-area-inset-right));bottom:88px}
+body.touch .slot.skill:nth-child(3){right:calc(48px + env(safe-area-inset-right));bottom:128px}
+body.touch .slot.dodge{right:calc(196px + env(safe-area-inset-right));bottom:20px;width:52px;height:52px}
+body.touch .slot em{display:none}
+body.touch #belt{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);gap:6px;padding:4px 8px;background:rgba(10,12,15,.6);border-radius:10px}
+body.touch #belt .slot{width:44px;height:44px;pointer-events:auto}
+/* 上方資訊縮小 */
+body.touch #pframe{left:calc(8px + env(safe-area-inset-left));top:6px;transform:scale(.7);transform-origin:0 0}
+body.touch #buffs{left:calc(8px + env(safe-area-inset-left));top:72px;max-width:42vw}
+body.touch .buff{font-size:11px}
+body.touch #tracker{left:calc(8px + env(safe-area-inset-left));top:96px;width:220px;font-size:11px;padding:4px 8px}
+body.touch #tracker .tk{display:none}
+body.touch #tracker .tk-h~.tk-h{display:none}
+body.touch #log{left:50%;transform:translateX(-50%);bottom:62px;font-size:11.5px;align-items:center;max-width:46vw}
+body.touch #menu{right:calc(6px + env(safe-area-inset-right));top:4px;padding:2px 4px}
+body.touch #menu button{width:38px;height:36px}
+body.touch #menu button span,body.touch #menu button kbd{display:none}
+body.touch #topright{right:calc(8px + env(safe-area-inset-right));top:48px;gap:3px}
+body.touch #minimap{width:92px;height:92px}
+body.touch #zname{font-size:12px}body.touch #gold{font-size:11px;padding:2px 6px}body.touch #gold img{width:14px}
+body.touch #bossbar{top:46px;width:44vw}body.touch #bossbar .bn{font-size:13px}
+body.touch #zonebanner div{font-size:26px;letter-spacing:6px}
+body.touch #prompt small{display:none}
+body.touch #prompt .dead{font-size:30px}
+body.touch #tooltip{display:none!important}
+/* 直向提示轉橫 */
+@media (orientation:portrait){body.touch #rotate{display:flex;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;background:#0b0d10f2;color:#e6eaee;font:700 16px 'Noto Sans TC',sans-serif;text-align:center;pointer-events:auto}
+body.touch #rotate b{display:block;font-size:54px;color:var(--y);margin-bottom:10px;animation:rot 2s ease-in-out infinite}}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+/* 矮螢幕（手機橫放）面板縮排 */
+@media (max-height:500px){#modal{padding:4px}#modal .panel{max-height:calc(100vh - 8px);width:calc(100vw - 8px - env(safe-area-inset-left) - env(safe-area-inset-right))}.p-head{padding:8px 14px!important}.p-head h2{font-size:18px}.p-body{padding:10px 14px!important}
+#loading .logo h1{font-size:28px}#loading .dia{width:40px;height:40px}}
+body.touch button,body.touch .slot,body.touch [data-a]{min-height:32px}

@@ -188,7 +188,7 @@ G.switchOp = async id => { if (G.S.op === id) return; G.clearActions(); G.S.op =
 
 // ───────── 輸入 ─────────
 const keys = {}; const mouse = { x: 0, y: 0, down: false };
-G.keys = keys; G.mouse = mouse;
+G.keys = keys; G.mouse = mouse; G.joy = { x: 0, y: 0 };
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase(); keys[k] = true;
@@ -340,7 +340,7 @@ G.attack = () => {
 };
 G.dodge = () => {
   const P = G.P; if (G.paused || G.ui?.blocking || P.dodgeCd > 0 || P.dead || P.stun > 0) return;
-  const ix = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), iy = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), ax = R.camAxes();
+  const ix = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + G.joy.x, iy = (keys.w ? 1 : 0) - (keys.s ? 1 : 0) - G.joy.y, ax = R.camAxes();
   let dx = ax.rx * ix + ax.fx * iy, dy = ax.ry * ix + ax.fy * iy;
   if (!dx && !dy) { dx = P.aimX; dy = P.aimY; }
   const l = Math.hypot(dx, dy) || 1; P.dvx = dx / l * 820; P.dvy = dy / l * 820; P.ang = Math.atan2(dy, dx); P.face = playerFacing(P.face, dx, dy);
@@ -750,7 +750,7 @@ G.step = dt => {
     P.sp = Math.min(100, P.sp + st.spRegen * dt);
     P.hp = Math.min(st.maxHp, P.hp + (st.regen + st.maxHp * st.regenp / 100) * dt);
     if (P.hot && P.hot.until > G.t) P.hp = Math.min(st.maxHp, P.hp + P.hot.per * dt);
-    const ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), iy = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), ax = R.camAxes();
+    const ix = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + G.joy.x, iy = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - G.joy.y, ax = R.camAxes();
     const mx = ax.rx * ix + ax.fx * iy, my = ax.ry * ix + ax.fy * iy;
     if (P.dodgeT > 0) { P.dodgeT -= dt; moveEnt(P, P.dvx * dt, P.dvy * dt); G.fx.push({ k: 'after', x: P.x, y: P.y, t: 0, d: .2 }); }
     else if (mx || my) {
@@ -826,8 +826,9 @@ G.drawMinimap = () => {
   const mm = document.getElementById('minimap'); if (!mm) return; const g = mm.getContext('2d'), S = 180, P = G.P;
   g.clearRect(0, 0, S, S); g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, 7); g.clip();
   g.fillStyle = '#0d0f12'; g.fillRect(0, 0, S, S);
-  const sc = 1.6, px = P.x / TILE * 2, py = P.y / TILE * 2;
-  g.save(); g.translate(S / 2, S / 2); g.scale(sc, sc); g.drawImage(G.minimap, -px, -py);
+  const sc = 1.6, px = P.x / TILE * 2, py = P.y / TILE * 2, C2 = Math.SQRT1_2;
+  // 等角方向：與主畫面相同，世界 x 往右下、y 往左下
+  g.save(); g.translate(S / 2, S / 2); g.transform(sc * C2 * 1.25, sc * C2 * .62, -sc * C2 * 1.25, sc * C2 * .62, 0, 0); g.drawImage(G.minimap, -px, -py);
   for (const e of G.enemies) { if (e.dead) continue; g.fillStyle = e.boss ? '#ff3a2a' : e.elite ? '#ffb030' : '#e85a4a'; g.fillRect((e.x - P.x) / TILE * 2 - 1, (e.y - P.y) / TILE * 2 - 1, e.boss ? 4 : 2, e.boss ? 4 : 2); }
   for (const o of OUTPOSTS) { if (WAYPOINTS.some(w => w.id === o.id)) continue; g.fillStyle = G.S.wp[o.id] ? '#6dff8f' : '#777'; g.beginPath(); g.moveTo(o.x * 2 - px, o.y * 2 - py - 4); g.lineTo(o.x * 2 - px + 4, o.y * 2 - py + 3); g.lineTo(o.x * 2 - px - 4, o.y * 2 - py + 3); g.fill(); }
   for (const w of WAYPOINTS) { g.fillStyle = G.S.wp[w.id] ? '#7fd4ff' : '#888'; g.fillRect(w.x * 2 - px - 2, w.y * 2 - py - 2, 4, 4); }
