@@ -15,6 +15,11 @@ const ART = {
   med: c => S(`<rect x="22" y="6" width="20" height="8" rx="2" fill="#ddd"/><rect x="16" y="14" width="32" height="44" rx="6" fill="url(#c)" stroke="#222" stroke-width="1.5"/><path d="M32 26 L32 46 M22 36 L42 36" stroke="#fff" stroke-width="6"/>`, c),
   med2: c => S(`<rect x="8" y="16" width="48" height="38" rx="6" fill="url(#c)" stroke="#222" stroke-width="1.5"/><rect x="24" y="8" width="16" height="10" rx="3" fill="none" stroke="#ccc" stroke-width="3"/><path d="M32 24 L32 46 M21 35 L43 35" stroke="#fff" stroke-width="7"/>`, c),
   flask: c => S(`<path d="M26 6 L38 6 L38 22 L52 50 Q54 58 46 58 L18 58 Q10 58 12 50 L26 22 Z" fill="#dfe7ee" opacity=".35" stroke="#ccd" stroke-width="2"/><path d="M19 38 L45 38 L50 50 Q52 56 46 56 L18 56 Q12 56 14 50 Z" fill="${c}"/><circle cx="28" cy="46" r="3" fill="#fff" opacity=".6"/><rect x="24" y="2" width="16" height="6" rx="2" fill="#8a6a4a"/>`, c),
+  hammer: c => S(`<path d="M20 58 L40 22" stroke="#4a3626" stroke-width="5" stroke-linecap="round"/><rect x="28" y="6" width="28" height="16" rx="3" transform="rotate(30 42 14)" fill="url(#m)" stroke="#222" stroke-width="1.5"/><rect x="36" y="10" width="6" height="14" transform="rotate(30 42 14)" fill="${c}"/>`, c),
+  crossbow: c => S(`<path d="M10 22 Q32 6 54 22" fill="none" stroke="url(#c)" stroke-width="5"/><path d="M10 22 L32 30 L54 22" fill="none" stroke="#ddd" stroke-width="1.2"/><rect x="29" y="14" width="6" height="44" rx="2" fill="#4a3626" stroke="#222"/><path d="M32 4 L32 30" stroke="url(#m)" stroke-width="3"/><path d="M28 8 L32 2 L36 8 Z" fill="#eee"/>`, c),
+  tome: c => S(`<rect x="12" y="8" width="38" height="48" rx="3" fill="url(#c)" stroke="#222" stroke-width="1.5"/><rect x="46" y="10" width="6" height="44" fill="#e8e0cc"/><circle cx="31" cy="30" r="9" fill="none" stroke="#ffd35a" stroke-width="2"/><path d="M31 21 L35 30 L31 39 L27 30 Z" fill="#ffb050"/>`, c),
+  katar: c => S(`<path d="M32 4 L40 34 L24 34 Z" fill="url(#m)" stroke="#333" stroke-width="1.5"/><rect x="18" y="34" width="28" height="6" fill="url(#c)" stroke="#222"/><rect x="20" y="40" width="5" height="16" fill="#555"/><rect x="39" y="40" width="5" height="16" fill="#555"/><rect x="24" y="46" width="16" height="4" fill="#3a2a20"/>`, c),
+  hat: c => S(`<path d="M12 40 Q12 14 32 14 Q52 14 52 40 Z" fill="url(#c)" stroke="#222" stroke-width="1.5"/><rect x="8" y="38" width="48" height="12" rx="5" fill="#d8d2c4" stroke="#999"/><circle cx="32" cy="12" r="6" fill="#eee"/>`, c),
 };
 const cache = new Map();
 export function iconOf(it) {
@@ -24,4 +29,4 @@ export function iconOf(it) {
   if (!cache.has(key)) cache.set(key, ART[it.svg](it.c || '#aaa'));
   return cache.get(key);
 }
-export const iconId = id => { const c = CONSUM[id]; if (c) return iconOf(c); if (MATS[id]) return IC(id); return ''; };
+export const iconId = id => { const c = CONSUM[id]; if (c) return iconOf(c); if (MATS[id]) return IC(MATS[id].icon || id); return ''; };

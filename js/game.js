@@ -1,6 +1,6 @@
 // 核心：存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈
-import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TALENTS, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV } from './data.js';
-import { genWorld, solid, CAMP, BOSSES, WAYPOINTS, W, H, zoneIndexAt } from './world.js';
+import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TALENTS, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS } from './data.js';
+import { genWorld, solid, CAMP, BOSSES, WAYPOINTS, W, H, zoneIndexAt, PLOTS, KITCHEN, PEN, HOME } from './world.js';
 import { R } from './render3d.js';
 import { SpineAtlas } from './spine.js';
 
@@ -12,8 +12,8 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 
 // ───────── 存檔 ─────────
 function newSave() {
-  return { v: 1, op: 'char_002_amiya', lv: 1, xp: 0, elite: 0, gold: 300, bag: [], equip: {}, stack: { med1: 5, ap_supply_lt_60: 1 }, belt: ['med1', 'ap_supply_lt_60', 'regen', 'rage'],
-    talents: {}, skillLv: {}, wp: { camp: 1 }, bounties: [], story: 0, bossKills: {}, kills: 0, pos: { x: (CAMP.x + .5) * TILE, y: (CAMP.y + 2.5) * TILE }, uid: 1, shop: null, shopT: 0, intro: 0 };
+  return { v: 1, op: 'char_002_amiya', lv: 1, xp: 0, elite: 0, gold: 300, bag: [], equip: {}, stack: { med1: 5, ap_supply_lt_60: 1, cage: 3, seed_rice: 6, seed_licorice: 4 }, belt: ['med1', 'ap_supply_lt_60', 'regen', 'rage'],
+    talents: {}, skillLv: {}, wp: { camp: 1 }, plots: [], pets: [], chests: {}, penCap: 6, bounties: [], story: 0, bossKills: {}, kills: 0, pos: { x: (CAMP.x + .5) * TILE, y: (CAMP.y + 2.5) * TILE }, uid: 1, shop: null, shopT: 0, intro: 0 };
 }
 G.load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return Object.assign(newSave(), s); } catch (e) { } return newSave(); };
 G.save = () => { if (!G.S) return; G.S.pos = { x: G.P.x, y: G.P.y }; localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); };
@@ -35,7 +35,7 @@ G.stats = () => {
   }
   for (const tr of TALENTS) for (const n of tr.nodes) { const r = G.talentRank(n.id); if (r) for (const [k, v] of Object.entries(n.s)) a[k] = (a[k] || 0) + v * r; }
   let atkB = 0, aspdB = 0, defB = 0, resB = 0, moveB = 0;
-  for (const b of G.buffs) { atkB += b.atk || 0; aspdB += b.aspd || 0; defB += b.def || 0; resB += b.res || 0; moveB += b.move || 0; }
+  for (const b of G.buffs) { atkB += b.atk || 0; aspdB += b.aspd || 0; defB += b.def || 0; resB += b.res || 0; moveB += b.move || 0; for (const k of ['hpp', 'crit', 'critDmg', 'mf', 'gold', 'sp', 'regen']) a[k] += b[k] || 0; }
   if (leg.has('echo') && G.P?.echoUntil > G.t) aspdB += .5;
   const st = {
     maxHp: Math.round(((520 + lv * 58 + e * 450) * m.hp + a.hp) * (1 + a.hpp / 100)),
@@ -128,6 +128,7 @@ G.init = async () => {
   if (solid(G.world, G.P.x, G.P.y)) { G.P.x = (CAMP.x + .5) * TILE; G.P.y = (CAMP.y + 2.5) * TILE; }
   G.packState = G.world.packs.map(() => ({ alive: false, cd: 0 }));
   G.bossState = BOSSES.map(() => ({ alive: false, cd: 0 }));
+  G.herdState = G.world.herds.map(() => ({ alive: false, cd: rnd() * 20 }));
   G.refreshStats(); G.P.hp = G.st.maxHp;
   await G.loadOp(G.S.op);
   G.npcs = [
@@ -138,6 +139,7 @@ G.init = async () => {
     { id: 'angel', name: '安潔莉娜', role: '委託板', ch: 'char_103_angel', dx: 1, dy: 4 },
   ];
   for (const n of G.npcs) { n.x = (CAMP.x + n.dx + .5) * TILE; n.y = (CAMP.y + n.dy + .5) * TILE; G.atlas.create(`assets/op/${n.ch}/`, 'build_' + n.ch, { fit: 120, anim: ['Relax', 'Idle'] }).then(s => n.sk = s).catch(() => { }); }
+  G.syncPets();
   G.buildMinimap();
   if (!G.S.bounties.length) G.newBounties();
   setInterval(G.save, 15000); addEventListener('beforeunload', G.save);
@@ -165,6 +167,7 @@ addEventListener('keydown', e => {
   if (k === 'q') G.cast(0); if (k === 'e') G.cast(1); if (k === 'r') G.cast(2);
   if ('1234'.includes(k)) G.usePotion(G.S.belt[+k - 1]);
   if (k === 'f') G.interact();
+  if (k === 'g') G.capture(0);
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 canvas.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
@@ -334,6 +337,7 @@ G.usePotion = id => {
   if (!id) return; const c = CONSUM[id], P = G.P; if (!c || P.dead) return;
   if (!(G.S.stack[id] > 0)) { G.msg(`${c.name} 已用完`, '#ff9b3d'); return; }
   if ((P.potCd[id] || 0) > 0) return;
+  if (c.cage) { G.capture(c.cage); return; }
   G.S.stack[id]--; const pm = 1 + G.st.potion / 100;
   P.potCd[id] = (c.cd || 1) * (1 - G.st.potion / 100 * .75);
   if (c.heal) G.heal(G.st.maxHp * c.heal * pm);
@@ -341,6 +345,7 @@ G.usePotion = id => {
   if (c.sp) P.sp = Math.min(100, P.sp + c.sp);
   if (c.buff) { G.buffs.push({ id, name: c.name, until: G.t + c.dur, ...c.buff }); G.refreshStats(); }
   if (c.xp) G.gainXp(c.xp);
+  if (c.food) G.eatFood(id);
   G.fx.push({ k: 'ring', x: P.x, y: P.y, R: 70, t: 0, d: .35, c: c.c || '#6dff8f' });
 };
 G.gainXp = v => {
@@ -367,6 +372,8 @@ G.skillUp = i => { const S = G.S; const arr = S.skillLv[S.op] ||= [1, 1, 1]; con
 G.nearNpc = () => G.npcs?.find(n => dist(n, G.P) < 110);
 G.interact = () => {
   const n = G.nearNpc(); if (n) { G.ui.open('npc_' + n.id); return; }
+  const ci = G.world.chests.findIndex(c => near(c.x, c.y, 110) && !G.chestOpen(G.world.chests.indexOf(c))); if (ci >= 0) { G.openChest(ci); return; }
+  if (G.homeSpot()) { G.ui.open('home'); return; }
   const wp = WAYPOINTS.find(w => Math.hypot((w.x + .5) * TILE - G.P.x, (w.y + .5) * TILE - G.P.y) < 110); if (wp) G.ui.open('map');
 };
 G.teleport = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.wp[id]) return; G.P.x = (w.x + .5) * TILE; G.P.y = (w.y + 1.6) * TILE; G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: .8 }); };
@@ -408,17 +415,18 @@ function enemyStats(id, lv, elite, boss) {
 }
 G.spawnEnemy = (id, x, y, lv, o = {}) => {
   const E = ENEMIES[id], s = enemyStats(id, lv, o.elite, E.boss);
-  const en = { id, E, x, y, hx: x, hy: y, lv, r: E.r * (o.elite ? 1.2 : 1), maxHp: s.hp, hp: s.hp, atk: s.atk, def: s.def, res: s.res, elite: !!o.elite, boss: !!E.boss, pack: o.pack, bossIdx: o.bossIdx,
+  const en = { id, E, x, y, hx: x, hy: y, lv, r: E.r * (o.elite ? 1.2 : 1), maxHp: s.hp, hp: s.hp, atk: s.atk, def: s.def, res: s.res, elite: !!o.elite, boss: !!E.boss, pack: o.pack, herd: o.herd, bossIdx: o.bossIdx,
     state: 'idle', cd: rnd() * 1.5, stun: 0, flash: 0, kx: 0, ky: 0, wander: 0, ready: false, dead: false, face: 1, mcd: 4, slowT: 0 };
   if (o.elite) en.affix = pick(['迅捷', '堅韌', '狂暴', '冰霜', '吸血']);
   if (en.affix === '堅韌') { en.maxHp *= 1.6; en.hp = en.maxHp; } if (en.affix === '狂暴') en.atk *= 1.4;
   G.enemies.push(en);
-  G.atlas.create(`assets/enemy/${id}/`, id, { fit: E.fit * (o.elite ? 1.18 : 1), anim: ['Idle', 'Default'] }).then(sk => { if (en.gone) { sk.dispose(); return; } en.sk = sk; en.ready = true; }).catch(() => { en.ready = true; });
+  G.atlas.create(E.dir ? `assets/${E.dir}/${E.spine}/` : `assets/enemy/${id}/`, E.dir ? E.spine : id, { fit: E.fit * (o.elite ? 1.18 : 1), anim: ['Idle', 'Default'] }).then(sk => { if (en.gone) { sk.dispose(); return; } en.sk = sk; en.ready = true; }).catch(() => { en.ready = true; });
   return en;
 };
 G.killEnemy = en => {
   en.dead = true; en.deadT = 0; en.sk?.play('Die', false);
   const S = G.S, st = G.st;
+  if (en.E.animal) { const A = ANIMALS[en.id]; G.gainXp(Math.round((6 + en.lv * 3) * en.E.xp)); for (const [m, a, b, p = 1] of A.drop) if (rnd() < p * (1 + st.mf / 200)) G.drop(en.x + (rnd() - .5) * 50, en.y + (rnd() - .5) * 40, { stack: m, n: a + Math.floor(rnd() * (b - a + 1)) }); G.drop(en.x, en.y, { gold: Math.round((3 + en.lv) * (1 + st.gold / 100)) }); return; }
   S.kills++;
   const xp = Math.round((14 + en.lv * 6) * en.E.xp * (en.elite ? 3 : 1) * (S.lv > en.lv + 6 ? .3 : 1));
   G.gainXp(xp);
@@ -454,7 +462,9 @@ function updateEnemy(en, dt) {
   if (en.stun > 0) { en.stun -= dt; en.sk?.play('Idle'); return; }
   if (!en.ready) return;
   const d = dist(en, P), aggroR = en.boss ? 650 : 420;
-  if (!P.dead && (d < aggroR || (en.aggro && d < 900))) en.aggro = true; else if (P.dead || d > 1100) en.aggro = false;
+  if (E.animal) { if (P.dead || d > 1000) en.aggro = false; }
+  else if (!P.dead && (d < aggroR || (en.aggro && d < 900))) en.aggro = true; else if (P.dead || d > 1100) en.aggro = false;
+  if (E.flee && en.aggro) { en.cd = 9; const a = Math.atan2(en.y - P.y, en.x - P.x) + Math.sin(G.t * 2 + en.hx) * .5; moveEnt(en, Math.cos(a) * E.spd * dt, Math.sin(a) * E.spd * dt); en.ang = a; en.sk?.play(['Move_Loop', 'Move', 'Run_Loop', 'Run'], true); return; }
   const leash = Math.hypot(en.x - en.hx, en.y - en.hy);
   if (leash > (en.boss ? 650 : 900)) { en.aggro = false; en.hp = Math.min(en.maxHp, en.hp + en.maxHp * dt * .3); }
   en.cd -= dt; en.mcd -= dt;
@@ -526,8 +536,95 @@ function managePacks(dt) {
     if (!s.alive) { s.cd -= dt; if (s.cd <= 0 && d < 1300) { s.alive = true; const Z = ZONES[b.zone]; const kills = G.S.bossKills[Z.boss] || 0; G.spawnEnemy(Z.boss, px, py, Z.lv[1] + 2 + Math.min(15, kills * 2), { bossIdx: i }); } }
     else { const en = G.enemies.find(e => e.bossIdx === i && !e.dead); if (en && d > 2600) { en.gone = true; en.sk?.dispose(); s.alive = false; s.cd = 0; } }
   });
+  // 野外狩獵物
+  W_.herds.forEach((hd, i) => {
+    const s = G.herdState[i]; const px = (hd.x + .5) * TILE, py = (hd.y + .5) * TILE; const d = Math.hypot(px - P.x, py - P.y);
+    if (s.alive) {
+      const mine = G.enemies.filter(e => e.herd === i);
+      if (!mine.some(e => !e.dead)) { s.alive = false; s.cd = 70 + rnd() * 50; }
+      else if (d > 2300) { mine.forEach(e => { e.gone = true; e.sk?.dispose(); }); s.alive = false; s.cd = 0; }
+    } else {
+      s.cd -= dt;
+      if (s.cd <= 0 && d < 1500 && d > 650 && G.enemies.length < 60) {
+        s.alive = true; const Z = ZONES[hd.z];
+        if (hd.big) G.spawnEnemy(pick(Z.bigAnimals), px, py, hd.lv + 2, { herd: i });
+        const n = 2 + Math.floor(rnd() * 3), kind = pick(Z.animals);
+        for (let k = 0; k < n; k++) G.spawnEnemy(rnd() < .75 ? kind : pick(Z.animals), px + (rnd() - .5) * 200, py + (rnd() - .5) * 160, hd.lv, { herd: i });
+      }
+    }
+  });
   G.enemies = G.enemies.filter(e => !e.gone);
 }
+
+// ───────── 家園：農田、料理、獸欄；補給箱；捕獲 ─────────
+const near = (tx, ty, r = 100) => Math.hypot((tx + .5) * TILE - G.P.x, (ty + .5) * TILE - G.P.y) < r;
+G.homeSpot = () => PLOTS.some(p => near(p.x, p.y, 120)) || near(KITCHEN.x, KITCHEN.y, 130) || (G.P.x > PEN.x0 * TILE - 60 && G.P.x < (PEN.x1 + 1) * TILE + 60 && G.P.y > PEN.y0 * TILE - 60 && G.P.y < (PEN.y1 + 1) * TILE + 60);
+G.plotReady = i => { const p = G.S.plots[i]; return p && (Date.now() - p.t0) / 1000 >= CROPS[p.crop].grow; };
+G.plant = (i, crop) => { const S = G.S; if (S.plots[i] || !(S.stack['seed_' + crop] > 0)) return false; S.stack['seed_' + crop]--; S.plots[i] = { crop, t0: Date.now() }; return true; };
+G.harvest = i => { const S = G.S, p = S.plots[i]; if (!p || !G.plotReady(i)) return 0; const [a, b] = CROPS[p.crop].yield; const n = a + Math.floor(rnd() * (b - a + 1)); G.addStack(p.crop, n); if (rnd() < .25) G.addStack('seed_' + p.crop, 1); S.plots[i] = null; return n; };
+G.harvestAll = () => { let n = 0; PLOTS.forEach((_, i) => n += G.harvest(i)); if (n) { G.msg(`收成 ${n} 份作物`, '#6dff8f'); G.sfx('loot'); } return n; };
+G.plantAll = crop => { let n = 0; PLOTS.forEach((_, i) => { if (G.plant(i, crop)) n++; }); return n; };
+G.canCook = id => G.has(FOODS[id].need);
+G.cook = (id, n = 1) => { let k = 0; while (k < n && G.canCook(id)) { G.pay(FOODS[id].need); G.addStack(id, 1); k++; } if (k) { G.sfx('level'); G.msg(`做好了 ${FOODS[id].name} ×${k}`, '#ffd35a'); } return k; };
+G.eatFood = id => { const f = FOODS[id]; G.buffs = G.buffs.filter(b => !b.food); G.buffs.push({ id, name: f.name, until: G.t + 600, food: 1, ...f.buff }); G.refreshStats(); };
+// 獸欄：每 5 分鐘（現實時間）產出一次，最多累積 6 次
+G.PET_PERIOD = 300000;
+G.petReady = p => Math.min(6, Math.floor((Date.now() - p.t) / G.PET_PERIOD));
+G.penCollect = () => {
+  const got = {}; for (const p of G.S.pets) { const n = G.petReady(p); if (!n) continue; const A = ANIMALS[p.id]; for (let k = 0; k < n * (p.fed ? 2 : 1); k++) for (const [m, c, pr = .85] of A.out) if (rnd() < pr) got[m] = (got[m] || 0) + c; p.t += n * G.PET_PERIOD; p.fed = 0; }
+  for (const [k, v] of Object.entries(got)) G.addStack(k, v); return got;
+};
+G.feedPet = i => { const p = G.S.pets[i]; if (!p || p.fed || !(G.S.stack.feed > 0)) return false; G.S.stack.feed--; p.fed = 1; p.love = Math.min(100, (p.love || 0) + 10); return true; };
+G.releasePet = i => { G.S.pets.splice(i, 1); G.syncPets(); };
+G.syncPets = () => {
+  G.petEnts ||= [];
+  while (G.petEnts.length > G.S.pets.length) { const e = G.petEnts.pop(); e.sk?.dispose(); }
+  G.S.pets.forEach((p, i) => {
+    let e = G.petEnts[i];
+    if (e && e.id === p.id) return;
+    if (e) e.sk?.dispose();
+    const A = ANIMALS[p.id];
+    e = G.petEnts[i] = { id: p.id, x: (PEN.x0 + 1 + rnd() * (PEN.x1 - PEN.x0 - 2)) * TILE, y: (PEN.y0 + 1 + rnd() * (PEN.y1 - PEN.y0 - 2)) * TILE, ang: 0, wt: 0 };
+    G.atlas.create(`assets/animal/${A.spine}/`, A.spine, { fit: A.fit * .9, anim: ['Idle', 'Default'] }).then(sk => { if (G.petEnts[i] === e) e.sk = sk; else sk.dispose(); }).catch(() => { });
+  });
+};
+function updatePets(dt) {
+  for (const e of G.petEnts || []) {
+    e.wt -= dt;
+    if (e.wt <= 0) { e.wt = 2 + rnd() * 4; e.move = rnd() < .55; e.ang = rnd() * 6.28; }
+    if (e.move) { const nx = e.x + Math.cos(e.ang) * 50 * dt, ny = e.y + Math.sin(e.ang) * 50 * dt; if (nx > (PEN.x0 + .6) * TILE && nx < (PEN.x1 + .4) * TILE && ny > (PEN.y0 + .6) * TILE && ny < (PEN.y1 + .4) * TILE) { e.x = nx; e.y = ny; } else e.ang += Math.PI; e.sk?.play(['Move_Loop', 'Move', 'Run_Loop'], true, .8); }
+    else e.sk?.play(['Idle', 'Default'], true);
+  }
+}
+G.capture = level => {
+  const P = G.P;
+  const t = G.enemies.filter(e => e.E.animal && !e.dead && e.ready && dist(e, P) < 260).sort((a, b) => dist(a, P) - dist(b, P))[0];
+  if (!t) { G.msg('附近沒有可以捕獲的狩獵物', '#ff9b3d'); return; }
+  // G 鍵（level 0）：大型狩獵物或沒有普通籠時自動用高級捕獵籠
+  if (!level) level = ANIMALS[t.id].big || !(G.S.stack.cage > 0) ? 2 : 1;
+  const cid = level === 2 ? 'cage2' : 'cage';
+  if (!(G.S.stack[cid] > 0)) { G.msg(`沒有${CONSUM[cid].name}了`, '#ff9b3d'); return; }
+  if (G.S.pets.length >= G.S.penCap) { G.msg(`獸欄已滿（${G.S.penCap} 隻），先回家園放生或擴建`, '#ff9b3d'); return; }
+  const A = ANIMALS[t.id];
+  if (A.big && level < 2) { G.msg('大型狩獵物需要高級捕獵籠', '#ff9b3d'); return; }
+  G.S.stack[cid]--;
+  const ch = Math.min(.95, (1 - t.hp / t.maxHp) * .85 + (level === 2 ? .35 : .12)) * A.cap;
+  G.fx.push({ k: 'ring', x: t.x, y: t.y, R: 120, t: 0, d: .5, c: '#7fd4ff' });
+  if (rnd() < ch) { t.dead = true; t.deadT = 1.2; t.gone = true; t.sk?.dispose(); G.S.pets.push({ id: t.id, t: Date.now(), fed: 0, love: 0 }); G.syncPets(); G.sfx('level'); G.msg(`捕獲成功！${A.name}已送往家園獸欄`, '#6dff8f'); G.fx.push({ k: 'levelup', x: t.x, y: t.y, t: 0, d: 1 }); }
+  else { t.aggro = true; G.sfx('hurt'); G.msg(`捕獲失敗（成功率 ${Math.round(ch * 100)}%）——先把牠打虛弱一點`, '#ff9b3d'); }
+};
+// 補給箱：開啟後 10 分鐘重新補充
+G.chestOpen = i => { const t = G.S.chests[i]; return t && Date.now() - t < 600000; };
+G.openChest = i => {
+  const c = G.world.chests[i]; if (!c || G.chestOpen(i)) return;
+  G.S.chests[i] = Date.now(); const x = (c.x + .5) * TILE, y = (c.y + .5) * TILE, Z = ZONES[c.z];
+  G.drop(x, y + 30, { gold: Math.round((20 + c.lv * 8) * (c.rare ? 3 : 1) * (1 + G.st.gold / 100)) });
+  for (let k = 0; k < (c.rare ? 4 : 2); k++) G.drop(x + (rnd() - .5) * 80, y + 40 + rnd() * 30, { stack: pick(Z.mat), n: 1 + Math.floor(rnd() * 2) });
+  G.drop(x - 40, y + 40, { stack: pick(['med1', 'med1', 'regen', 'cage', 'cage', 'feed', 'ap_supply_lt_60', 'seed_rice', 'seed_pepper', 'seed_mushroom', 'seed_flax']), n: 1 + Math.floor(rnd() * 2) });
+  if (rnd() < (c.rare ? 1 : .45)) G.drop(x + 40, y + 40, { item: G.makeItem(c.lv + 1, c.rare ? 2 + (rnd() < .25 ? 1 : 0) + (rnd() < .04 ? 1 : 0) : (rnd() < .4 ? 2 : 1)) });
+  if (c.rare && rnd() < .5) G.drop(x, y + 60, { stack: pick(['MTL_ASC_DI', 'mod_unlock_token', 'DIAMOND_SHD', 'shard', 'cage2']), n: 1 });
+  G.sfx('loot'); G.msg(c.rare ? '打開了稀有補給箱！' : '打開了補給箱', c.rare ? '#ffb52e' : '#7fd4ff');
+};
 
 // ───────── 主迴圈 ─────────
 let last = performance.now();
@@ -600,6 +697,7 @@ G.step = dt => {
   for (const t of G.texts) t.t += dt; G.texts = G.texts.filter(t => t.t < (t.label ? 1.4 : .9));
   if (G.npcs && !G.S.intro && G.nearNpc()) { }
   checkStory();
+  updatePets(dt);
   G.atlas.update(dt);
   G.zone = zoneIndexAt(P.x / TILE, P.y / TILE);
   if (G.zone !== G._lastZone) { G._lastZone = G.zone; G.zoneBanner = { name: ZONES[G.zone].name, lv: ZONES[G.zone].lv, t: G.t }; }

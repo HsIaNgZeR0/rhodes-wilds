@@ -49,6 +49,12 @@ export const ENEMIES = {
   enemy_1065_snwolf: { name: '霜牙', t: 'melee', hp: 1.2, atk: 1.1, def: .5, spd: 160, r: 26, fit: 100, xp: 1.1 },
   enemy_1068_snmage: { name: '雪怪術師', t: 'caster', hp: 1.2, atk: 1.4, def: .5, res: 40, spd: 75, r: 26, fit: 145, xp: 1.4, range: 300, proj: '#9be8ff', slow: true },
   enemy_1069_icebrk: { name: '雪怪小隊鑿冰人', t: 'melee', hp: 4, atk: 1.6, def: 2.5, spd: 60, r: 34, fit: 175, xp: 3 },
+  enemy_1013_airdrp: { name: '空降兵', t: 'melee', hp: 1.1, atk: 1.1, def: .6, spd: 130, r: 26, fit: 140, xp: 1.1, fast: true },
+  enemy_1029_shdsbr: { name: '機動盾兵', t: 'melee', hp: 2.4, atk: 1.1, def: 2, spd: 90, r: 28, fit: 150, xp: 1.6 },
+  enemy_1032_katar: { name: '拳刃武士', t: 'melee', hp: 1.5, atk: 1.4, def: 1, spd: 115, r: 26, fit: 145, xp: 1.5, fast: true },
+  enemy_1024_mortar: { name: '炮手', t: 'ranged', hp: 1.2, atk: 1.5, def: .7, spd: 65, r: 26, fit: 145, xp: 1.5, range: 380, proj: '#ff8a3a', aoe: 95 },
+  enemy_1038_lunmag: { name: '特戰術師', t: 'caster', hp: 1.3, atk: 1.5, def: .6, res: 45, spd: 80, r: 26, fit: 145, xp: 1.6, range: 320, proj: '#7a9bff' },
+  enemy_1045_hammer: { name: '粉碎攻堅手', t: 'melee', hp: 4.2, atk: 1.9, def: 2.2, spd: 60, r: 36, fit: 180, xp: 3.2 },
   enemy_1500_skulsr: { name: '碎骨', boss: true, t: 'melee', hp: 16, atk: 2, def: 1.5, spd: 95, r: 42, fit: 200, xp: 30, mech: 'skulsr' },
   enemy_1507_mephi: { name: '梅菲斯特', boss: true, t: 'caster', hp: 20, atk: 2.2, def: 1, res: 40, spd: 70, r: 38, fit: 190, xp: 40, range: 340, proj: '#ff5fa0', mech: 'mephi' },
   enemy_1505_frstar: { name: '霜星', boss: true, t: 'caster', hp: 26, atk: 2.5, def: 1.5, res: 50, spd: 80, r: 40, fit: 200, xp: 60, range: 360, proj: '#aef4ff', mech: 'frstar' },
@@ -56,13 +62,16 @@ export const ENEMIES = {
 
 // ───────── 區域 ─────────
 export const ZONES = [
-  { id: 'camp', name: '羅德島前進營地', lv: [1, 1], safe: true, ground: ['#5d6b4c', '#6a7656'], },
-  { id: 'z1', name: '龍門外環荒野', lv: [1, 12], ground: ['#6f7d45', '#7d8a4e', '#8a7a52'], decor: 'wild',
-    pool: ['enemy_1007_slime', 'enemy_1000_gopro', 'enemy_1002_nsabr', 'enemy_1003_ncbow'], elite: ['enemy_1006_shield'], boss: 'enemy_1500_skulsr', mat: ['MTL_SL_G1', 'MTL_SL_IRON1', 'MTL_SL_KETONE1', 'MTL_SL_STRG1'] },
-  { id: 'z2', name: '切城廢墟', lv: [12, 26], ground: ['#5b5a58', '#686460', '#4f4d4b'], decor: 'ruin',
-    pool: ['enemy_1027_mob', 'enemy_1028_mocock', 'enemy_1014_rogue', 'enemy_1011_wizard', 'enemy_1007_slime'], elite: ['enemy_1001_bigbo', 'enemy_1006_shield'], boss: 'enemy_1507_mephi', mat: ['MTL_SL_G2', 'MTL_SL_IRON2', 'MTL_SL_KETONE2', 'MTL_SL_STRG2', 'MTL_SL_BOSS1'] },
+  { id: 'camp', name: '羅德島前進營地', lv: [1, 1], safe: true, ground: ['#647544', '#6f7f4a', '#5c6b40'] },
+  { id: 'z1', name: '龍門外環荒野', lv: [1, 12], ground: ['#a08a62', '#b09a70', '#8f7c58', '#9c8f6c'], decor: 'wild',
+    pool: ['enemy_1007_slime', 'enemy_1000_gopro', 'enemy_1002_nsabr', 'enemy_1003_ncbow', 'enemy_1013_airdrp'], elite: ['enemy_1006_shield'],
+    animals: ['an_hopper', 'an_hopper', 'an_moss', 'an_bird', 'an_fluff', 'an_peck', 'an_herb'], bigAnimals: ['an_hopper2', 'an_moss2'], boss: 'enemy_1500_skulsr', mat: ['MTL_SL_G1', 'MTL_SL_IRON1', 'MTL_SL_KETONE1', 'MTL_SL_STRG1'] },
+  { id: 'z2', name: '切城廢墟', lv: [12, 26], ground: ['#6e6b67', '#625f5b', '#7a756d', '#5a5652'], decor: 'ruin',
+    pool: ['enemy_1027_mob', 'enemy_1028_mocock', 'enemy_1014_rogue', 'enemy_1011_wizard', 'enemy_1007_slime', 'enemy_1029_shdsbr', 'enemy_1032_katar', 'enemy_1024_mortar'], elite: ['enemy_1001_bigbo', 'enemy_1006_shield'],
+    animals: ['an_crab', 'an_crab', 'an_crab2', 'an_sand', 'an_flower', 'an_bird'], bigAnimals: ['an_crab3'], boss: 'enemy_1507_mephi', mat: ['MTL_SL_G2', 'MTL_SL_IRON2', 'MTL_SL_KETONE2', 'MTL_SL_STRG2', 'MTL_SL_BOSS1'] },
   { id: 'z3', name: '烏薩斯凍原', lv: [26, 45], ground: ['#d7e1ea', '#c6d3df', '#e6edf3'], decor: 'snow',
-    pool: ['enemy_1064_snsbr', 'enemy_1065_snwolf', 'enemy_1068_snmage'], elite: ['enemy_1069_icebrk'], boss: 'enemy_1505_frstar', mat: ['MTL_SL_IRON3', 'MTL_SL_RMA7012', 'MTL_SL_KETONE2', 'MTL_SL_STRG2'] },
+    pool: ['enemy_1064_snsbr', 'enemy_1065_snwolf', 'enemy_1068_snmage', 'enemy_1038_lunmag'], elite: ['enemy_1069_icebrk', 'enemy_1045_hammer'],
+    animals: ['an_fluff', 'an_spirit', 'an_hopper', 'an_moss'], bigAnimals: ['an_spirit', 'an_hopper2', 'an_moss2'], boss: 'enemy_1505_frstar', mat: ['MTL_SL_IRON3', 'MTL_SL_RMA7012', 'MTL_SL_KETONE2', 'MTL_SL_STRG2'] },
 ];
 
 // ───────── 道具 ─────────
@@ -170,3 +179,93 @@ export const TALENTS = [
 
 export const xpNeed = lv => Math.floor(80 * Math.pow(lv, 1.55) + 40);
 export const MAX_LV = 60;
+
+// ───────── 家園：作物、狩獵物、料理（圖示皆為生息演算官方道具圖） ─────────
+// 生產物與食材
+Object.assign(MATS, {
+  rice: { name: '稻穀', r: 0, icon: 'sandbox_1_wheat', sell: 12, desc: '常見的食材，幾乎每道料理都用得到。' },
+  licorice: { name: '魔甘草', r: 0, icon: 'sandbox_1_sugar', sell: 12, desc: '帶著甜味的食材。' },
+  mushroom: { name: '木屑菌', r: 1, icon: 'sandbox_1_mushroom', sell: 18, desc: '長在潮濕木頭上的菌菇。' },
+  pepper: { name: '野紅角', r: 1, icon: 'sandbox_1_peper', sell: 20, desc: '辣得很。年很喜歡。' },
+  flax: { name: '乾亞麻', r: 1, icon: 'sandbox_2_flax', sell: 16, desc: '可以紡成布料。' },
+  dragon: { name: '香草莖葉', r: 1, icon: 'sandbox_1_dragon', sell: 22, desc: '香草翼獸背上長出的莖葉。' },
+  flower: { name: '擬南捲', r: 1, icon: 'sandbox_1_flower', sell: 22, desc: '擬南獸身上開的花。' },
+  egg: { name: '羽獸蛋', r: 0, icon: 'sandbox_1_egg', sell: 15, desc: '熒羽獸、啄奔羽獸會下的蛋。' },
+  venison: { name: '圓圓肉片', r: 0, icon: 'sandbox_1_venison', sell: 22, desc: '跳獸的肉。' },
+  beef: { name: '帶骨腿肉', r: 1, icon: 'sandbox_1_beef', sell: 30, desc: '苔生獸的肉。' },
+  poultry: { name: '羽獸翅肉', r: 0, icon: 'sandbox_1_poultry', sell: 25, desc: '羽獸的翅膀肉。' },
+  crab: { name: '蟹鉗', r: 1, icon: 'sandbox_1_crab', sell: 28, desc: '岩殼蟹的鉗子。' },
+  snake: { name: '遊砂尾', r: 1, icon: 'sandbox_1_snake', sell: 30, desc: '遊砂獸的尾巴。' },
+  supermeat: { name: '晶肝茸髓', r: 4, icon: 'sandbox_1_supermeat', sell: 400, desc: '大型狩獵物偶爾才會產出的夢幻食材。' },
+  horn: { name: '乳香腺', r: 3, icon: 'sandbox_1_horn', sell: 200, desc: '狩獵珍稀野獸時有機會獲得的夢幻食材。' },
+  fur: { name: '皮毛', r: 2, icon: 'sandbox_2_fur', sell: 60, desc: '絨絨獸的皮毛，可用來強化護甲。' },
+  wool: { name: '毛線', r: 1, icon: 'sandbox_2_wool', sell: 25, desc: '絨絨獸身上的毛。' },
+  wings: { name: '鮮羽末', r: 1, icon: 'sandbox_1_wings', sell: 25, desc: '羽獸掉下的羽毛。' },
+  shell: { name: '遊砂獸角質', r: 2, icon: 'sandbox_1_shell', sell: 60, desc: '堅硬的角質。' },
+  shard: { name: '晶瑩碎片', r: 3, icon: 'sandbox_1_dimensioncoin', sell: 150, desc: '少量產出的材料，可交給年重鑄裝備（代替模組數據塊）。' },
+  gold_ore: { name: '粗製赤金', r: 2, icon: 'sandbox_1_gold', sell: 120, desc: '尚未加工的赤金，可以賣個好價錢。' },
+});
+// 種子（在調香師處購買）：grow 為成熟所需秒數（現實時間，離線也會長）
+export const CROPS = {
+  rice: { name: '稻穀', seed: '稻穀種苗', grow: 180, yield: [2, 4], price: 20, c: 0xd8c060 },
+  licorice: { name: '魔甘草', seed: '魔甘草根', grow: 150, yield: [2, 3], price: 25, c: 0x9a5a8a },
+  mushroom: { name: '木屑菌', seed: '木屑菌菌種', grow: 300, yield: [2, 3], price: 45, c: 0xc8a080 },
+  pepper: { name: '野紅角', seed: '野紅角幼苗', grow: 420, yield: [2, 4], price: 60, c: 0xd83a2a },
+  flax: { name: '乾亞麻', seed: '亞麻種子', grow: 240, yield: [2, 3], price: 35, c: 0x7a9ad0 },
+};
+for (const [id, c] of Object.entries(CROPS)) MATS['seed_' + id] = { name: c.seed, r: 0, icon: MATS[id]?.icon, sell: Math.round(c.price / 4), seed: id, desc: `種在家園農田，約 ${Math.round(c.grow / 60)} 分鐘成熟（離線也會生長），收成 ${c.yield[0]}～${c.yield[1]} 份${c.name}。` };
+// 狩獵物：flee＝被打會逃跑；其餘會反擊。out＝畜養產物
+export const ANIMALS = {
+  an_hopper: { name: '小角跳獸', spine: 'enemy_7036_xbdeerb', icon: 'sandbox_1_animal_1', hp: 1, atk: .5, fit: 95, flee: 1, drop: [['venison', 1, 2]], out: [['venison', 1]], cap: 1 },
+  an_hopper2: { name: '大角跳獸', spine: 'enemy_7036_xbdeerb_2', icon: 'sandbox_1_animal_2', hp: 2.6, atk: 1, fit: 130, flee: 1, big: 1, drop: [['venison', 2, 4], ['horn', 1, 1, .15]], out: [['venison', 2]], cap: .6 },
+  an_moss: { name: '苔生獸', spine: 'enemy_7037_xbbullb', icon: 'sandbox_1_animal_3', hp: 1.8, atk: .9, fit: 110, drop: [['beef', 1, 2]], out: [['beef', 1]], cap: 1 },
+  an_moss2: { name: '茂密苔生獸', spine: 'enemy_7037_xbbullb_2', icon: 'sandbox_1_animal_4', hp: 4, atk: 1.4, fit: 150, big: 1, drop: [['beef', 2, 4], ['supermeat', 1, 1, .12]], out: [['beef', 2], ['supermeat', 1, .04]], cap: .5 },
+  an_crab: { name: '岩殼蟹', spine: 'enemy_7038_xbcrabb', icon: 'sandbox_1_animal_5', hp: 1.6, atk: .9, fit: 90, drop: [['crab', 1, 2]], out: [['crab', 1]], cap: 1 },
+  an_crab2: { name: '結晶岩殼蟹', spine: 'enemy_7038_xbcrabb_2', icon: 'sandbox_1_animal_6', hp: 2.2, atk: 1.1, fit: 100, drop: [['crab', 1, 2], ['shard', 1, 1, .2]], out: [['crab', 1], ['shard', 1, .12]], cap: .8 },
+  an_crab3: { name: '「鉗鉗生風」', spine: 'enemy_7040_xbcrab2b', icon: 'sandbox_1_animal_7', hp: 5, atk: 1.6, fit: 160, big: 1, drop: [['crab', 3, 5], ['gold_ore', 1, 2]], out: [['crab', 3]], cap: .45 },
+  an_bird: { name: '熒羽獸', spine: 'enemy_7042_xbmothb', icon: 'sandbox_1_animal_8', hp: .8, atk: .4, fit: 95, flee: 1, drop: [['poultry', 1, 2], ['egg', 1, 1, .5]], out: [['egg', 1], ['poultry', 1, .4]], cap: 1 },
+  an_fluff: { name: '絨絨獸', spine: 'enemy_7063_xbchpy', icon: 'sandbox_2_animal_10', hp: 1, atk: .4, fit: 90, flee: 1, drop: [['wool', 1, 2], ['fur', 1, 1, .25]], out: [['wool', 1], ['fur', 1, .2]], cap: 1 },
+  an_spirit: { name: '靈絨獸', spine: 'enemy_7071_xbfiry', icon: 'sandbox_2_animal_12', hp: 3.5, atk: 1.2, fit: 140, big: 1, drop: [['wool', 2, 3], ['fur', 1, 2], ['shard', 1, 1, .1]], out: [['wool', 2], ['fur', 1]], cap: .5 },
+  an_peck: { name: '啄奔羽獸', spine: 'enemy_7064_xbostrch', icon: 'sandbox_2_animal_9', hp: 1.2, atk: .8, fit: 120, flee: 1, drop: [['poultry', 1, 2], ['wings', 1, 2]], out: [['egg', 1], ['wings', 1, .5]], cap: .9 },
+  an_herb: { name: '香草翼獸', spine: 'enemy_7054_xbsmi', icon: 'sandbox_1_animal_21', hp: 1.2, atk: .6, fit: 110, flee: 1, drop: [['dragon', 1, 2]], out: [['dragon', 1]], cap: .9 },
+  an_sand: { name: '遊砂獸', spine: 'enemy_7057_xbrok', icon: 'sandbox_1_animal_22', hp: 2, atk: 1.1, fit: 110, drop: [['snake', 1, 2], ['shell', 1, 1, .25]], out: [['snake', 1], ['shell', 1, .15]], cap: .8 },
+  an_flower: { name: '擬南獸', spine: 'enemy_7051_xbcas', icon: 'sandbox_1_animal_24', hp: 1.4, atk: .6, fit: 110, flee: 1, drop: [['flower', 1, 2]], out: [['flower', 1]], cap: .9 },
+};
+for (const [id, a] of Object.entries(ANIMALS)) ENEMIES[id] = { name: a.name, animal: 1, dir: 'animal', spine: a.spine, t: 'melee', hp: a.hp, atk: a.atk, def: .5, spd: a.flee ? 150 : 90, r: a.big ? 36 : 26, fit: a.fit, xp: .5 * a.hp, flee: a.flee };
+// 料理（炊事台）：吃下回復生命並獲得 10 分鐘料理效果，同時只能有一種
+export const FOODS = {
+  f_ration: { name: '調味乾糧', icon: 'sandbox_1_food_2', need: { rice: 2, licorice: 1 }, buff: { regen: 6 }, t: '每秒回復 6 生命' },
+  f_crabrice: { name: '蟹肉碎拌飯', icon: 'sandbox_1_food_1', need: { rice: 1, crab: 1 }, buff: { def: .15 }, t: '防禦力 +15%' },
+  f_smoked: { name: '松枝燻肉', icon: 'sandbox_1_food_3', need: { beef: 1, pepper: 1 }, buff: { atk: .1 }, t: '攻擊力 +10%' },
+  f_sashimi: { name: '鮮切蟹生', icon: 'sandbox_1_food_4', need: { crab: 2 }, buff: { crit: 6 }, t: '暴擊率 +6%' },
+  f_wrap: { name: '炭烤獸肉捲餅', icon: 'sandbox_1_food_6', need: { poultry: 1, rice: 1 }, buff: { move: .1 }, t: '移動速度 +10%' },
+  f_egg: { name: '固態源溏心蛋補劑', icon: 'sandbox_1_food_36', need: { egg: 2 }, buff: { sp: 25 }, t: '技力回復 +25%' },
+  f_hunter: { name: '獵人飯包', icon: 'sandbox_1_food_7', need: { venison: 1, rice: 1, mushroom: 1 }, buff: { atk: .08, hpp: 10 }, t: '攻擊力 +8%、生命 +10%' },
+  f_pie: { name: '超級厚餡餅', icon: 'sandbox_1_food_8', need: { beef: 1, egg: 1, rice: 1 }, buff: { hpp: 20 }, t: '生命上限 +20%' },
+  f_mixrice: { name: '香煎雜肉飯', icon: 'sandbox_1_food_10', need: { venison: 1, beef: 1, rice: 1 }, buff: { atk: .14 }, t: '攻擊力 +14%' },
+  f_jerky: { name: '脫水增味肉乾', icon: 'sandbox_1_food_11', need: { venison: 2, pepper: 1 }, buff: { critDmg: 25 }, t: '暴擊傷害 +25%' },
+  f_crabsteam: { name: '蟹殼蒸飯', icon: 'sandbox_1_food_13', need: { crab: 1, rice: 2, snake: 1 }, buff: { def: .2, res: 10 }, t: '防禦 +20%、法抗 +10' },
+  f_yan: { name: '炎國荒地菜肉酮', icon: 'sandbox_1_food_38', need: { pepper: 2, beef: 1, mushroom: 1 }, buff: { atk: .15, crit: 5 }, t: '攻擊力 +15%、暴擊率 +5%' },
+  f_eastern: { name: '東國納米割烹', icon: 'sandbox_1_food_28', need: { crab: 1, mushroom: 1, flower: 1 }, buff: { mf: 30, gold: 30 }, t: '稀有掉落 +30%、龍門幣 +30%' },
+  f_laterano: { name: '拉特蘭聖音湯醇', icon: 'sandbox_1_food_33', need: { dragon: 1, egg: 1, licorice: 1 }, buff: { regen: 12, res: 15 }, t: '每秒回復 12 生命、法抗 +15' },
+  f_feast: { name: '部族狂歡晚宴', icon: 'sandbox_1_food_42', need: { supermeat: 1, horn: 1, rice: 2, pepper: 1 }, buff: { atk: .2, hpp: 20, mf: 40 }, t: '攻擊 +20%、生命 +20%、稀有掉落 +40%' },
+};
+for (const [id, f] of Object.entries(FOODS)) CONSUM[id] = { name: f.name, icon: f.icon, food: 1, heal: .25, cd: 5, desc: `料理：回復 25% 生命，10 分鐘內${f.t}（料理效果同時只能有一種）。` };
+CONSUM.cage = { name: '捕獵籠', icon: 'sandbox_1_tactical_20', price: 80, cage: 1, cd: 1, desc: '對附近生命較低的狩獵物使用（按 G 或放進腰包），有機率捕獲帶回家園獸欄。生命越低越容易成功。' };
+CONSUM.cage2 = { name: '高級捕獵籠', icon: 'sandbox_1_tactical_27', price: 400, cage: 2, cd: 1, desc: '捕獲率大幅提升，大型狩獵物也抓得住。' };
+CONSUM.feed = { name: '馴獸口糧', icon: 'sandbox_1_tactical_41', price: 40, desc: '在獸欄餵食，讓狩獵物下一次產出量加倍。' };
+// 更多裝備底材
+BASES.push(
+  { slot: 'weapon', name: '長柄戰錘', svg: 'hammer', main: { atk: 17, critDmg: 10 }, minLv: 10 },
+  { slot: 'weapon', name: '輕型弩', svg: 'crossbow', main: { atk: 12, crit: 4 } },
+  { slot: 'weapon', name: '源石術典', svg: 'tome', main: { atk: 12, sp: 6 }, minLv: 6 },
+  { slot: 'weapon', name: '拳刃', svg: 'katar', main: { atk: 10, aspd: 10 }, minLv: 18 },
+  { slot: 'weapon', name: '薩卡茲巨劍', svg: 'great', main: { atk: 24, critDmg: 15 }, minLv: 36 },
+  { slot: 'head', name: '烏薩斯毛帽', svg: 'hat', main: { hp: 50, res: 6 }, minLv: 22 },
+  { slot: 'head', name: '指揮官戰盔', svg: 'helm', main: { hp: 80, def: 6, crit: 2 }, minLv: 30 },
+  { slot: 'body', name: '雪原斗篷', svg: 'coat', main: { hp: 100, res: 8, move: 3 }, minLv: 24 },
+  { slot: 'body', name: '近衛制式戰甲', svg: 'armor2', main: { hp: 170, def: 12 }, minLv: 32 },
+  { slot: 'feet', name: '雪地靴', svg: 'boots', main: { hp: 50, res: 4, move: 3 }, minLv: 22 },
+  { slot: 'feet', name: '突擊者護脛', svg: 'boots', main: { hp: 70, def: 5, move: 6 }, minLv: 30 },
+);
+export const SELL = id => MATS[id]?.sell ?? ({ 0: 8, 1: 20, 2: 45, 3: 120, 4: 300 }[MATS[id]?.r ?? 0]);

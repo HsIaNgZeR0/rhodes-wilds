@@ -1,7 +1,7 @@
 // 3D 繪製：Three.js 地形、低多邊形場景物件、Spine 看板角色、特效，以及 2D 疊加層（血條、傷害數字、名牌）
 import * as THREE from '../vendor/three.module.min.js';
-import { TILE, ZONES, RAR, MATS } from './data.js';
-import { W, H, CAMP, BOSSES, WAYPOINTS, groundColor, fbm, hash, zoneIndexAt } from './world.js';
+import { TILE, ZONES, RAR, MATS, CROPS } from './data.js';
+import { W, H, CAMP, BOSSES, WAYPOINTS, PLOTS, groundColor, fbm, hash, zoneIndexAt } from './world.js';
 import { CELL, SIZE } from './spine.js';
 
 const U = 1 / TILE;                       // 像素 → 世界單位（1 格 = 1）
@@ -60,8 +60,7 @@ function grainTexture() {
 }
 function buildTerrain() {
   const w = G.world, S = 2;  // 每格 2 段
-  const road = new Float32Array(W * H);
-  for (const p of w.roadPts) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = Math.round(p.x) + dx, y = Math.round(p.y) + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const d = Math.hypot(x - p.x, y - p.y); road[y * W + x] = Math.max(road[y * W + x], Math.max(0, 1 - d / 2.1)); }
+  const road = w.road;
   const geo = new THREE.PlaneGeometry(W, H, W * S, H * S); geo.rotateX(-Math.PI / 2); geo.translate(W / 2, 0, H / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   const isWater = (x, y) => x >= 0 && y >= 0 && x < W && y < H && w.block[y * W + x] === 2;
@@ -73,7 +72,7 @@ function buildTerrain() {
     for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 0; dx++) { const x = Math.min(W - 1, Math.max(0, Math.round(vx) + dx)), y = Math.min(H - 1, Math.max(0, Math.round(vz) + dy)); const c = groundColor(w, x, y); r += c[0]; g += c[1]; b += c[2]; n++; if (isWater(x, y)) wat++; rd = Math.max(rd, road[y * W + x]); }
     r /= n; g /= n; b /= n;
     const z = w.zone[ty * W + tx];
-    if (rd > 0) { const rc = z === 2 ? [58, 57, 60] : z === 3 ? [175, 185, 198] : [150, 122, 84]; const k = Math.min(1, rd * 1.2) * .85; r += (rc[0] - r) * k; g += (rc[1] - g) * k; b += (rc[2] - b) * k; }
+    if (rd > 0) { const rc = z === 2 ? [52, 52, 55] : z === 3 ? [150, 156, 166] : z === 0 ? [140, 120, 90] : [72, 70, 68]; const k = Math.min(1, rd * 1.2) * .85; r += (rc[0] - r) * k; g += (rc[1] - g) * k; b += (rc[2] - b) * k; }
     let h = heightAt(vx, vz);
     if (wat) { h -= .55 * wat / 4 + .15; const sc = z === 3 ? [190, 210, 225] : [120, 110, 80]; r = (r + sc[0]) / 2; g = (g + sc[1]) / 2; b = (b + sc[2]) / 2; }
     const sh = .9 + hash(Math.round(vx * 2), Math.round(vz * 2), 3) * .14;
@@ -161,6 +160,48 @@ function buildObjects() {
   inst(new THREE.IcosahedronGeometry(.07, 0), lam(0xffffff), by('flower').flatMap(o => [0, 1, 2].map(i => ({ o, i }))), ({ o, i }, d) => { const x = o.x + .5 + (i - 1) * .14, z = o.y + .5 + (i % 2) * .1; d.position.set(x, heightAt(x, z) + .15, z); return ['#ffd75e', '#ff8fb0', '#ffffff'][o.v * 3 | 0]; }, false);
   inst(new THREE.SphereGeometry(.5, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xf4f8fb), by('drift'), (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z) - .05, z); d.scale.set(1 + o.v, .35, .7); d.rotation.y = o.v * 6; }, false);
   inst(new THREE.BoxGeometry(.35, .08, .2), lam(0x3a3836), by('debris'), (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z) + .04, z); d.rotation.y = o.v * 6; }, false);
+  // ── 外環：荒原與工業郊區 ──
+  const mesas = by('mesa');
+  inst(new THREE.CylinderGeometry(1.5, 1.9, 1.6, 7).translate(0, .8, 0), lam(0xffffff), mesas, (o, d) => { const [x, y, z] = P(o); d.position.set(x, y - .1, z); d.scale.set(1 + o.v * .4, 1 + o.v * 1.2, 1 + o.v * .3); d.rotation.y = o.v * 6; return '#9a7a58'; });
+  inst(new THREE.CylinderGeometry(1.1, 1.45, 1.1, 7).translate(0, .55, 0), lam(0xffffff), mesas, (o, d) => { const [x, y, z] = P(o); d.position.set(x + .2, y + 1.55 * (1 + o.v * 1.2) - .1, z - .1); d.scale.set(1 + o.v * .3, 1, 1); d.rotation.y = o.v * 4; return '#b08c64'; });
+  inst(new THREE.CylinderGeometry(.08, .14, 1.8, 5).translate(0, .9, 0), lam(0x5a4636), by('deadtree'), (o, d) => { const [x, y, z] = P(o); d.position.set(x, y, z); d.rotation.z = (o.v - .5) * .3; });
+  const br = []; by('deadtree').forEach(o => { for (let i = 0; i < 3; i++) br.push({ o, i }); });
+  inst(new THREE.CylinderGeometry(.03, .06, .9, 4).translate(0, .45, 0), lam(0x5a4636), br, ({ o, i }, d) => { const [x, y, z] = P(o); d.position.set(x, y + 1 + i * .3, z); d.rotation.set(0, i * 2.1 + o.v * 5, .9 - i * .15); });
+  inst(new THREE.IcosahedronGeometry(.35, 0), lam(0xffffff), by('shrub'), (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z) + .12, z); d.scale.set(1 + o.v, .55, 1); return o.v > .5 ? '#7a7448' : '#8c7a50'; }, false);
+  inst(new THREE.DodecahedronGeometry(.12, 0), lam(0x7a7064), by('pebble'), (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z) + .04, z); d.scale.set(1 + o.v, .6, 1); }, false);
+  const cont = by('container'), CC = ['#2f6f8f', '#a0442c', '#c08a2a', '#4a6a3a', '#6a6a70'];
+  inst(new THREE.BoxGeometry(2.4, 1.05, 1).translate(0, .52, 0), lam(0xffffff), cont, (o, d) => { const [x, y, z] = P(o); d.position.set(x, y, z); d.rotation.y = Math.round(o.v * 4) * Math.PI / 2 + (o.v - .5) * .2; return CC[o.v * 5 | 0]; });
+  inst(new THREE.BoxGeometry(2.42, .06, 1.02), lam(0x222222), cont, (o, d) => { const [x, y, z] = P(o); d.position.set(x, y + 1.05, z); d.rotation.y = Math.round(o.v * 4) * Math.PI / 2 + (o.v - .5) * .2; }, false);
+  inst(new THREE.BoxGeometry(1.4, .55, .35).translate(0, .27, 0), lam(0xb8b4ac), by('barrier'), (o, d) => { const [x, y, z] = P(o); d.position.set(x, y, z); d.rotation.y = o.v * 3; });
+  // 高架公路：橋墩＋橋面（可從下方穿過）
+  const hws = by('hwy');
+  const pier = []; hws.forEach(o => [-1, 1].forEach(s => pier.push({ o, s })));
+  inst(new THREE.BoxGeometry(.5, 3.6, .5).translate(0, 1.8, 0), lam(0x8a8680), pier, ({ o, s }, d) => { const nx = -Math.sin(o.a), ny = Math.cos(o.a), x = o.x + .5 + nx * 2.4 * s, z = o.y + .5 + ny * 2.4 * s; d.position.set(x, heightAt(x, z), z); });
+  inst(new THREE.BoxGeometry(5.4, .45, 6.2), lam(0x7a7772), hws.filter(o => !o.broken), (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z) + 3.8, z); d.rotation.y = -o.a + Math.PI / 2; d.rotation.order = 'YXZ'; });
+  inst(new THREE.BoxGeometry(.25, .5, 6.2), lam(0xc0bcb4), hws.filter(o => !o.broken).flatMap(o => [-1, 1].map(s => ({ o, s }))), ({ o, s }, d) => { const nx = Math.cos(o.a), ny = Math.sin(o.a), x = o.x + .5 + nx * 0 , z = o.y + .5; d.position.set(x, heightAt(x, z) + 4.2, z); d.rotation.y = -o.a + Math.PI / 2; d.translateX(s * 2.6); });
+  // ── 切城：高樓、路障、整合運動旗幟 ──
+  const towerTex = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#6d6a66'; g.fillRect(0, 0, 128, 256); for (let r = 0; r < 10; r++) { g.fillStyle = '#5a5753'; g.fillRect(0, r * 25.6, 128, 4); for (let k = 0; k < 5; k++) { const v = Math.random(); g.fillStyle = v > .93 ? '#ffae5a' : v > .5 ? '#151517' : '#34424c'; g.fillRect(6 + k * 24, 8 + r * 25.6, 16, 14); } } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  for (const o of by('tower')) {
+    const [x, y, z] = P(o), h = o.collapsed ? 3 + o.v * 3 : o.hgt, w = 6.4;
+    const geo = new THREE.BoxGeometry(w, h, w); geo.translate(0, h / 2, 0); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, uv.getY(i) * h / 5);
+    geo.clearGroups(); geo.addGroup(0, 12, 0); geo.addGroup(12, 12, 1); geo.addGroup(24, 12, 0);
+    const m = new THREE.Mesh(geo, [new THREE.MeshLambertMaterial({ map: towerTex }), lam(0x55524e)]); m.position.set(x, y - .1, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    if (o.collapsed) for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1 + Math.random() * 2, .6 + Math.random(), 1 + Math.random() * 2), lam(0x6a6762)); b.position.set(x + (Math.random() - .5) * 6, y + h + Math.random() * .6, z + (Math.random() - .5) * 6); b.rotation.set(Math.random() * .6, Math.random() * 3, Math.random() * .6); b.castShadow = true; scene.add(b); }
+    else { const rb = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.6, 4), lam(0x5a3a2a)); for (let i = 0; i < 5; i++) { const r2 = rb.clone(); r2.position.set(x - 2.5 + i * 1.2, y + h + .7, z + 3); r2.rotation.z = (i - 2) * .15; scene.add(r2); } }
+  }
+  inst(new THREE.BoxGeometry(1.6, .9, .35).translate(0, .45, 0), lam(0xffffff), by('barricade'), (o, d) => { const [x, y, z] = P(o); d.position.set(x, y, z); d.rotation.y = o.v * 3; return '#5a4a3a'; });
+  inst(new THREE.BoxGeometry(1.7, .12, .4), lam(0xd8c030), by('barricade'), (o, d) => { const [x, y, z] = P(o); d.position.set(x, y + .7, z); d.rotation.y = o.v * 3; }, false);
+  const flagTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 96; const g = c.getContext('2d'); g.fillStyle = '#1c1c1e'; g.fillRect(0, 0, 64, 96); g.strokeStyle = '#c8302a'; g.lineWidth = 7; g.beginPath(); g.moveTo(12, 70); g.lineTo(32, 22); g.lineTo(52, 70); g.stroke(); g.fillStyle = '#c8302a'; g.fillRect(0, 86, 64, 10); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  for (const o of by('rflag')) { const [x, y, z] = P(o); const p = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 2.6, 5), lam(0x2a2a2a)); p.position.set(x, y + 1.3, z); p.castShadow = true; scene.add(p); const fl = new THREE.Mesh(new THREE.PlaneGeometry(.8, 1.2), new THREE.MeshLambertMaterial({ map: flagTex, side: THREE.DoubleSide })); fl.position.set(x + .42, y + 2, z); fl.rotation.y = o.v * 3; scene.add(fl); }
+  inst(new THREE.CylinderGeometry(.25, .25, .7, 8).translate(0, .35, 0), lam(0x3a4a3a), by('barrel'), (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z), z); });
+  R.barrels = by('barrel').slice(0, 40);
+  // ── 凍原：碉堡、鐵路、車廂 ──
+  inst(new THREE.CylinderGeometry(1.4, 1.6, 1.1, 8).translate(0, .55, 0), lam(0x6a7068), by('bunker'), (o, d) => { const [x, y, z] = P(o); d.position.set(x, y, z); });
+  inst(new THREE.CylinderGeometry(1.45, 1.45, .25, 8), lam(0xeef3f7), by('bunker'), (o, d) => { const [x, y, z] = P(o); d.position.set(x, y + 1.15, z); }, false);
+  const rails = by('rail');
+  inst(new THREE.BoxGeometry(.2, .08, 1.5), lam(0x4a3a2e), rails, (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z) + .05, z); }, false);
+  inst(new THREE.BoxGeometry(1.05, .07, .07), lam(0x707478), rails.flatMap(o => [-1, 1].map(s => ({ o, s }))), ({ o, s }, d) => { const x = o.x + .5, z = o.y + .5 + s * .5; d.position.set(x, heightAt(x, z) + .12, z); }, false);
+  inst(new THREE.BoxGeometry(4.2, 1.7, 1.7).translate(0, .95, 0), lam(0xffffff), by('traincar'), (o, d) => { const [x, y, z] = P(o); d.position.set(x, y, z); d.rotation.set(0, (o.v - .5) * .4, (o.v - .5) * .25); return o.v > .5 ? '#6a3a2a' : '#3e4a52'; });
   // 營地：帳篷、補給箱、營火、旗幟
   for (const o of objs.filter(o => o.z === 0 && ['tent', 'crates', 'fire', 'banner'].includes(o.k))) {
     const [x, y, z] = P(o); const g = new THREE.Group(); g.position.set(x, y, z);
@@ -170,6 +211,29 @@ function buildObjects() {
     if (o.k === 'banner') { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 3.4, 6), lam(0x2b2e34)); p.position.y = 1.7; p.castShadow = true; g.add(p); const c = document.createElement('canvas'); c.width = 64; c.height = 96; const cx = c.getContext('2d'); cx.fillStyle = '#1b1d22'; cx.fillRect(0, 0, 64, 96); cx.fillStyle = '#e8eef4'; cx.beginPath(); cx.moveTo(32, 18); cx.lineTo(50, 48); cx.lineTo(32, 78); cx.lineTo(14, 48); cx.fill(); cx.fillStyle = '#1b1d22'; cx.beginPath(); cx.moveTo(32, 34); cx.lineTo(41, 48); cx.lineTo(32, 62); cx.lineTo(23, 48); cx.fill(); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const fl = new THREE.Mesh(new THREE.PlaneGeometry(.9, 1.35), new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide })); fl.position.set(.47, 2.6, 0); g.add(fl); R.flag = fl; }
     scene.add(g);
   }
+  // 羅德島登陸艦船體（營地北側）、家園圍籬、炊事台、飼料槽、農田
+  for (const o of by('hull')) {
+    const [x, y, z] = P(o); const g = new THREE.Group(); g.position.set(x, y, z);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(11.5, 3.2, 3), lam(0x3a3f46)); body.position.y = 1.6; body.castShadow = body.receiveShadow = true; g.add(body);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(11, .4, 2.6), lam(0x585e66)); deck.position.y = 3.4; g.add(deck);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(11.6, .25, 3.05), new THREE.MeshBasicMaterial({ color: 0x1e88c8 })); stripe.position.y = 2.2; g.add(stripe);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 1.8), lam(0x4a5058)); tower.position.set(2.5, 4.7, 0); tower.castShadow = true; g.add(tower);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.42, .35, 1.6), new THREE.MeshBasicMaterial({ color: 0x9fd8ff })); win.position.set(2.5, 5.1, 0); g.add(win);
+    scene.add(g);
+  }
+  const fences = by('fence');
+  inst(new THREE.BoxGeometry(.12, .9, .12).translate(0, .45, 0), lam(0x8a6a48), fences, (o, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z), z); });
+  inst(new THREE.BoxGeometry(1, .1, .06), lam(0xa07a52), fences.flatMap(o => [0, 1].map(i => ({ o, i }))), ({ o, i }, d) => { const x = o.x + .5, z = o.y + .5; d.position.set(x, heightAt(x, z) + .35 + i * .3, z); d.rotation.y = o.a ? Math.PI / 2 : 0; }, false);
+  for (const o of by('kitchen')) { const [x, y, z] = P(o); const g = new THREE.Group(); g.position.set(x, y, z); const t = new THREE.Mesh(new THREE.BoxGeometry(1.3, .8, .8), lam(0x6a5440)); t.position.y = .4; t.castShadow = true; g.add(t); const pot = new THREE.Mesh(new THREE.CylinderGeometry(.32, .26, .38, 10), lam(0x2a2c30)); pot.position.set(-.2, 1, 0); g.add(pot); const steam = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: .35, depthWrite: false })); steam.position.set(-.2, 1.5, 0); steam.scale.setScalar(.8); g.add(steam); R.steam = steam; scene.add(g); }
+  for (const o of by('trough')) { const [x, y, z] = P(o); const m = new THREE.Mesh(new THREE.BoxGeometry(1.4, .4, .6), lam(0x7a5a3a)); m.position.set(x, y + .2, z); m.castShadow = true; scene.add(m); const hay = new THREE.Mesh(new THREE.BoxGeometry(1.2, .1, .45), lam(0xd8c070)); hay.position.set(x, y + .42, z); scene.add(hay); }
+  inst(new THREE.BoxGeometry(.92, .14, .92), lam(0x5a3e28), PLOTS, (p, d) => { const x = p.x + .5, z = p.y + .5; d.position.set(x, heightAt(x, z) + .05, z); }, false);
+  // 補給箱
+  R.chestMeshes = G.world.chests.map(c => { const x = c.x + .5, z = c.y + .5, y = heightAt(x, z); const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = hash(c.x, c.y, 5) * 6;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(.9, .55, .6), lam(c.rare ? 0x3a3060 : 0x4a5560)); box.position.y = .28; box.castShadow = true; g.add(box);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(.92, .18, .62), lam(c.rare ? 0x5a4a90 : 0x5e6c78)); lid.position.y = .62; g.add(lid);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(.94, .08, .64), new THREE.MeshBasicMaterial({ color: c.rare ? 0xffb52e : 0x7fd4ff })); trim.position.y = .5; g.add(trim);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c.rare ? 0xffb52e : 0x7fd4ff, blending: THREE.AdditiveBlending, transparent: true, opacity: .5, depthWrite: false })); glow.position.y = .8; glow.scale.setScalar(1.6); g.add(glow);
+    g.userData = { lid, glow }; scene.add(g); return g; });
   // 傳送信標
   R.beacons = WAYPOINTS.map(w => {
     const x = w.x + .5, z = w.y + .5, y = heightAt(x, z); const g = new THREE.Group(); g.position.set(x, y, z);
@@ -279,7 +343,24 @@ R.render = () => {
     syncShadow(e, x, y, zz, e.r * U * 2.6 * (e.dead ? Math.max(0, 1 - e.deadT) : 1));
   }
   for (const n of G.npcs || []) { const x = n.x * U, zz = n.y * U, y = R.h(n.x, n.y); if (n.sk) n.sk.face = faceOf(Math.atan2(P.y - n.y, P.x - n.x)); syncBoard(n, n.sk, x, y, zz, true); syncShadow(n, x, y, zz, 1.1); }
-  for (const [k, b] of boards) if (b.seen !== frame) { scene.remove(b.m); b.m.geometry.dispose(); boards.delete(k); }
+  // 家園：作物生長、補給箱開關、獸欄寵物
+  R.crops ||= PLOTS.map(p => { const g = new THREE.Group(); const x = p.x + .5, z = p.y + .5; g.position.set(x, heightAt(x, z) + .1, z); scene.add(g); return { g, key: '' }; });
+  PLOTS.forEach((p, i) => {
+    const st = G.S.plots?.[i], cr = R.crops[i]; const prog = st ? Math.min(1, (Date.now() - st.t0) / 1000 / CROPS[st.crop].grow) : 0;
+    const stage = !st ? 'none' : prog >= 1 ? 'ripe' : prog > .5 ? 'mid' : 'sprout'; const key = (st?.crop || '') + stage;
+    if (cr.key !== key) {
+      cr.key = key; cr.g.clear();
+      if (st) {
+        const C = CROPS[st.crop], s = stage === 'sprout' ? .45 : stage === 'mid' ? .8 : 1;
+        for (let k = 0; k < 4; k++) { const l = new THREE.Mesh(new THREE.ConeGeometry(.07, .55 * s, 4).translate(0, .27 * s, 0), lam(stage === 'ripe' ? 0x6a8a3a : 0x7aa84a)); l.position.set((k % 2 - .5) * .35, 0, (Math.floor(k / 2) - .5) * .35); l.rotation.z = (k - 1.5) * .15; cr.g.add(l); }
+        if (stage === 'ripe') { for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(.1, 0), lam(C.c, { emissive: C.c, emissiveIntensity: .15 })); b.position.set((k % 2 - .5) * .35, .5, (Math.floor(k / 2) - .5) * .35); cr.g.add(b); } const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texOf(G.ui.iconId(st.crop)), depthWrite: false })); sp.scale.setScalar(.5); sp.position.y = 1.1; cr.g.add(sp); cr.sp = sp; } else cr.sp = null;
+      }
+    }
+    if (cr.sp) cr.sp.position.y = 1.1 + Math.sin(t * 3 + i) * .06;
+  });
+  R.chestMeshes.forEach((m, i) => { const open = G.chestOpen?.(i); m.userData.lid.rotation.x = open ? -1.1 : 0; m.userData.lid.position.set(0, open ? .75 : .62, open ? -.25 : 0); m.userData.glow.visible = !open; if (!open) m.userData.glow.material.opacity = .35 + Math.sin(t * 2.5 + i) * .15; });
+  if (R.steam) { R.steam.position.y = 1.5 + (t * .5 % 1) * .5; R.steam.material.opacity = .35 * (1 - t * .5 % 1); }
+  for (const pe of G.petEnts || []) { const x = pe.x * U, zz = pe.y * U, y = R.h(pe.x, pe.y); if (pe.sk) pe.sk.face = faceOf(pe.ang || 0); syncBoard(pe, pe.sk, x, y, zz, true); syncShadow(pe, x, y, zz, 1); }  for (const [k, b] of boards) if (b.seen !== frame) { scene.remove(b.m); b.m.geometry.dispose(); boards.delete(k); }
   for (const [k, s] of shadows) if (s.seen !== frame) { scene.remove(s); shadows.delete(k); }
   // 精英／首領腳下光環
   R.rings ||= new Map();
