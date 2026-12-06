@@ -212,3 +212,19 @@ h3{font-size:16px;margin-bottom:8px}h4{margin:12px 0 6px;font-size:14px}
 .tn2:hover::before{transform:rotate(45deg) scale(1.12)}
 .tn2.key{width:66px;height:66px;margin:-33px 0 0 -33px}.tn2.key::before{inset:8px;border-width:3px}.tn2.key i{font-size:22px;color:var(--y)}.tn2.key span{top:62px;font-weight:700;color:var(--y)}
 .tn2.root::before{border-color:#e8eef4}
+
+/* 營地服務：單一主服務、分類分頁、固定價格與操作欄。 */
+.panel[class*="p-npc_"]{width:min(880px,94vw)}
+.camp-service{padding:0 24px 24px}
+.camp-wallet{display:flex;align-items:center;gap:10px;padding:12px 0;color:#b2bbc4;border-bottom:1px solid #ffffff14;font-size:13px}
+.camp-wallet b{color:#ffd35a;font-size:18px;font-variant-numeric:tabular-nums}.camp-wallet>span{margin-left:auto;color:#89949e}
+.camp-tabs{display:flex;gap:6px;padding:16px 0 4px;flex-wrap:wrap}.camp-tabs button{background:#ffffff06;color:#aab4be;border:1px solid #ffffff14;padding:8px 18px}.camp-tabs button.on{color:#111820;background:#83c7dd;border-color:#83c7dd}
+.camp-feedback{min-height:28px;padding-top:7px;color:#f0cd7b;font-size:12px}
+.camp-list{display:flex;flex-direction:column;gap:8px}
+.camp-card{display:flex;align-items:center;gap:14px;padding:14px;background:#ffffff04;border:1px solid #ffffff0e;border-left:2px solid #455967}
+.camp-icon{width:48px;height:48px;object-fit:contain;flex-shrink:0}.camp-copy{min-width:0;flex:1}.camp-copy>b{display:block;font-size:14px;color:#e0e6eb}.camp-copy>small{display:block;margin-top:5px;color:#8997a3;font-size:12px;line-height:1.65}
+.camp-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;max-width:280px}.camp-actions button{padding:8px 12px;font-size:12px;white-space:nowrap}.camp-actions button:disabled{opacity:.35;cursor:not-allowed}
+.camp-cost{display:flex;flex-wrap:wrap;gap:4px 12px;color:#9db8a8;font-size:11px;line-height:1.8;margin-top:6px}.camp-cost .no{color:#b98176}.camp-note,.camp-empty{padding:12px 14px;color:#9cabb8;font-size:12px;line-height:1.8;border:1px solid #ffffff0b;background:#15202a66}.camp-empty{padding:32px;text-align:center}
+@media(max-width:640px){.camp-service{padding:0 12px 16px}.camp-card{gap:10px;flex-wrap:wrap;padding:12px}.camp-actions{width:100%;max-width:none;justify-content:flex-end}.camp-tabs button{padding:8px 12px}.camp-icon{width:40px;height:40px}}
+.mapwrap{grid-template-columns:minmax(0,1fr) 200px;align-items:start}.mapviewport{min-width:0;background:#111b22;border:1px solid #ffffff19}.maptools{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid #ffffff15;font-size:11px;color:#98aebd}.maptools>b{margin-left:auto;min-width:40px;color:#d4e5ec}.maptools button{font-size:11px;padding:5px 9px}#bigmap{display:block;width:100%;height:min(58vh,540px);border:0;cursor:grab;touch-action:none}#bigmap.dragging{cursor:grabbing}.maplist{max-height:calc(min(58vh,540px) + 45px);overflow-y:auto}
+@media(max-width:700px){.mapwrap{grid-template-columns:1fr}.maplist{max-height:140px;display:grid;grid-template-columns:1fr 1fr}.maplist .hint{grid-column:1/-1}.maptools>span{display:none}#bigmap{height:48vh}}

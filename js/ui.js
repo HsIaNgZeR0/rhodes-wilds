@@ -4,6 +4,8 @@ import { OPS, OP_IDS, ZONES, RAR, MATS, CONSUM, AFFIX, LEGEND, TREES, KEY_REQ, S
 import { iconOf as rawIcon, iconId } from './icons.js';
 import { WAYPOINTS, BOSSES, W, H, PLOTS } from './world.js';
 import { CROPS, FOODS, ANIMALS, SELL } from './data.js';
+import { campPanel, campAction } from './camp.js';
+import { mountMap } from './mapview.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -114,9 +116,9 @@ function buildSkills() {
 // ───────── 面板 ─────────
 const modal = $('#modal');
 UI.toggle = name => UI.cur === name ? UI.close() : UI.openPanel(name);
-UI.openPanel = name => { if (document.pointerLockElement) document.exitPointerLock(); UI.cur = name; G.paused = !name.startsWith('npc_') && name !== 'bag' && name !== 'home'; render(); modal.style.display = 'flex'; hideTip(); if (name.startsWith('npc_') && !G.S.intro) G.S.intro = 1; };
+UI.openPanel = name => { if (document.pointerLockElement) document.exitPointerLock(); UI.cur = name; UI.campTab = ''; UI.campFeedback = ''; G.paused = name !== 'bag' && name !== 'home'; render(); modal.style.display = 'flex'; hideTip(); if (name.startsWith('npc_') && !G.S.intro) G.S.intro = 1; };
 UI.open = n => UI.openPanel(n);
-UI.close = () => { UI.cur = null; G.paused = false; modal.style.display = 'none'; hideTip(); G.save(); };
+UI.close = () => { UI.destroyMap?.(); UI.destroyMap = null; UI.cur = null; G.paused = false; modal.style.display = 'none'; hideTip(); G.save(); };
 UI.onKey = (k, e) => {
   const map = { i: 'bag', b: 'bag', c: 'bag', t: 'talent', k: 'skill', m: 'map', j: 'quest', o: 'ops', h: 'help' };
   if (k === 'escape') { if (UI.cur) UI.close(); return true; }
@@ -130,15 +132,16 @@ let sel = null, shopMode = false;
 function render() {
   const n = UI.cur; let h = '';
   const head = (t, sub = '') => `<div class="p-head"><div><h2>${t}</h2>${sub ? `<small>${sub}</small>` : ''}</div><button class="x" data-act="close">✕</button></div>`;
-  if (n === 'bag' || n === 'npc_jesica' || n === 'npc_nian') h = bagPanel(n, head);
+  if (n?.startsWith('npc_')) h = campPanel(G, n.slice(4), head, UI.campTab);
+  else if (n === 'bag') h = bagPanel(n, head);
   else if (n === 'talent') h = talentPanel(head);
-  else if (n === 'skill' || n === 'npc_kalts') h = skillPanel(head, n === 'npc_kalts');
+  else if (n === 'skill') h = skillPanel(head, true);
   else if (n === 'ops') h = opsPanel(head);
   else if (n === 'map') h = mapPanel(head);
-  else if (n === 'quest' || n === 'npc_angel') h = questPanel(head, n === 'npc_angel');
-  else if (n === 'npc_flower') h = potionPanel(head);
+  else if (n === 'quest') h = questPanel(head, true);
   else if (n === 'help') h = helpPanel(head);
   else if (n === 'home') h = homePanel(head);
+  UI.destroyMap?.(); UI.destroyMap = null;
   modal.innerHTML = `<div class="panel p-${n}">${h}</div>`;
   if (n === 'map') drawBigMap();
 }
@@ -199,25 +202,18 @@ function talentPanel(head) {
 }function skillPanel(head, atKalts) {
   const S = G.S, op = OPS[S.op], req = ELITE_REQ[S.elite];
   const elite = req ? `<div class="elitebox"><h3>精英化 ${S.elite} → ${S.elite + 1}</h3><div>需要等級 ${req.lv}（目前 ${S.lv}）</div><div class="cost"><span class="mat ${S.gold >= req.gold ? '' : 'no'}"><img src="${IC('GOLD')}">${fmt(req.gold)}</span>${Object.entries(req.mats).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${IC(k)}">${MATS[k].name} ${S.stack[k] || 0}/${v}</span>`).join('')}</div><div class="hint">效果：大幅提升屬性、解鎖第 ${S.elite + 2} 個技能、等級上限提升、獲得 3 天賦點。全幹員共用。</div>${atKalts ? '<button data-act="promote" class="big">進行精英化</button>' : '<div class="hint">請到營地找凱爾希進行精英化。</div>'}</div>` : '<div class="elitebox"><h3>已完成精英化 2</h3></div>';
-  return head(atKalts ? '凱爾希 · 精英化與技能' : '技能', atKalts ? '「每一份力量，都要用在該用的地方。」' : '技能升級需要技巧概要；Lv4 以上需精英化 1') + `<div class="skillwrap"><div class="sklist">${op.skills.map((sk, i) => { const l = G.skillLevel(i), un = G.skillUnlocked(i), c = SKILL_LV(l); return `<div class="skrow ${un ? '' : 'locked'}"><img src="${IC(sk.id)}"><div class="sk-i"><div class="sk-n">${'QER'[i]}　${sk.name}<b>Lv ${l}</b></div><div class="sk-d">${sk.text}　<span>技力 ${G.skillCost(i)}</span></div>${un ? '' : `<div class="warnt">需要精英化 ${i}</div>`}</div>${l < 7 && c ? `<div class="sk-up"><div class="cost">${Object.entries(c).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${IC(k)}">${S.stack[k] || 0}/${v}</span>`).join('')}</div><button data-act="skup" data-i="${i}">升級</button></div>` : '<div class="sk-up"><b>已滿級</b></div>'}</div>`; }).join('')}</div>${elite}</div>`;
+  return head('技能與精英化', '技能升級需要技巧概要；Lv4 以上需精英化 1') + `<div class="skillwrap"><div class="sklist">${op.skills.map((sk, i) => { const l = G.skillLevel(i), un = G.skillUnlocked(i), c = SKILL_LV(l); return `<div class="skrow ${un ? '' : 'locked'}"><img src="${IC(sk.id)}"><div class="sk-i"><div class="sk-n">${'QER'[i]}　${sk.name}<b>Lv ${l}</b></div><div class="sk-d">${sk.text}　<span>技力 ${G.skillCost(i)}</span></div>${un ? '' : `<div class="warnt">需要精英化 ${i}</div>`}</div>${l < 7 && c ? `<div class="sk-up"><div class="cost">${Object.entries(c).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${IC(k)}">${S.stack[k] || 0}/${v}</span>`).join('')}</div><button data-act="skup" data-i="${i}">升級</button></div>` : '<div class="sk-up"><b>已滿級</b></div>'}</div>`; }).join('')}</div>${elite}</div>`;
 }
 function opsPanel(head) {
   return head('幹員編成', '所有幹員共用等級、裝備與天賦；切換後技能與攻擊方式會改變') + `<div class="opsgrid">${OP_IDS.map(id => { const o = OPS[id]; return `<div class="opcard ${G.S.op === id ? 'cur' : ''}" data-op="${id}"><img src="${IC(id)}"><div><h3>${o.name}<small>${o.cls} · ${o.type === 'arts' ? '法術' : '物理'}</small></h3><p>${o.desc}</p><div class="opsk">${o.skills.map(s => `<img src="${IC(s.id)}" title="${s.name}">`).join('')}</div></div></div>`; }).join('')}</div>`;
 }
 function mapPanel(head) {
-  return head('泰拉地圖', '點擊已啟用的傳送信標即可傳送') + `<div class="mapwrap"><canvas id="bigmap" width="${W * 6}" height="${H * 6}"></canvas><div class="maplist">${WAYPOINTS.map(w => `<button data-tp="${w.id}" ${G.S.wp[w.id] ? '' : 'disabled'}>${G.S.wp[w.id] ? '◆' : '◇'} ${w.name}</button>`).join('')}<div class="hint">紅圈為首領所在地。<br>擊敗首領後 2 分鐘重生，每擊敗一次等級提升。</div></div></div>`;
+  return head('泰拉地圖', '點擊已啟用的傳送信標即可傳送') + `<div class="mapwrap"><section class="mapviewport"><div class="maptools"><span>滾輪縮放 · 拖曳移動</span><b data-map-percent>100%</b><button data-map-reset>全圖</button><button data-map-locate>定位玩家</button></div><canvas id="bigmap" aria-label="泰拉地圖，滾輪以游標為中心縮放、拖曳平移"></canvas></section><div class="maplist">${WAYPOINTS.map(w => `<button data-tp="${w.id}" ${G.S.wp[w.id] ? '' : 'disabled'}>${G.S.wp[w.id] ? '◆' : '◇'} ${w.name}</button>`).join('')}<div class="hint">紅圈為首領所在地。<br>擊敗首領後 2 分鐘重生，每擊敗一次等級提升。</div></div></div>`;
 }
-function drawBigMap() {
-  const c = $('#bigmap'); if (!c) return; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(G.minimap, 0, 0, c.width, c.height);
-  g.font = '700 22px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.75)';
-  [['龍門外環', 40, 46], ['切城廢墟', 115, 46], ['烏薩斯凍原', 186, 66], ['家園', 17, 74], ['維多利亞', 186, 196], ['卡西米爾', 132, 196], ['伊比利亞', 80, 196], ['大炎', 26, 196]].forEach(([n, x, y]) => g.fillText(n, x * 6, y * 6));
-  WAYPOINTS.forEach(w => { g.fillStyle = G.S.wp[w.id] ? '#7fd4ff' : '#888'; g.beginPath(); g.arc(w.x * 6, w.y * 6, 9, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '600 15px "Noto Sans TC"'; g.fillText(w.name, w.x * 6, w.y * 6 - 14); });
-  BOSSES.forEach(b => { const Z = ZONES[b.zone]; g.strokeStyle = '#ff5a4a'; g.lineWidth = 3; g.beginPath(); g.arc(b.x * 6, b.y * 6, 14, 0, 7); g.stroke(); g.fillStyle = '#ff8a7a'; g.fillText(ENEMIES[Z.boss].name, b.x * 6, b.y * 6 + 34); });
-  const P = G.P; g.fillStyle = '#ffd35a'; g.beginPath(); g.arc(P.x / 64 * 6, P.y / 64 * 6, 8, 0, 7); g.fill(); g.strokeStyle = '#000'; g.stroke();
-}
+function drawBigMap() { const canvas = document.getElementById('bigmap'); if (canvas) UI.destroyMap = mountMap(G, canvas); }
 function questPanel(head, atAngel) {
   const S = G.S;
-  return head(atAngel ? '安潔莉娜 · 委託板' : '委託與主線', atAngel ? '「交給我就好～有新的運送……啊不是，討伐委託喔！」' : '回營地找安潔莉娜領取獎勵') +
+  return head('委託與主線', '在此領取獎勵與更換委託') +
     `<div class="quests"><div class="qstory"><h3>主線指引</h3>${G.STORY.map((s, i) => `<div class="${i < S.story ? 'done' : i === S.story ? 'cur' : 'fut'}">${i < S.story ? '✔' : i === S.story ? '▶' : '·'} ${esc(s.t)}</div>`).join('')}</div>
     <div class="qlist"><h3>討伐委託</h3>${S.bounties.map((b, i) => `<div class="qb ${b.have >= b.n ? 'done' : ''}"><div><b>${esc(G.bountyText(b))}</b><small>${ZONES[b.z].name}</small></div><div class="prog"><i style="width:${b.have / b.n * 100}%"></i><span>${b.have}/${b.n}</span></div><div class="rw"><img src="${IC('GOLD')}">${b.gold}　經驗 ${b.xp}</div>${atAngel && b.have >= b.n ? `<button data-act="claim" data-i="${i}">領取</button>` : ''}</div>`).join('')}
     ${atAngel ? `<button data-act="newbounty">換一批委託（${50 + S.lv * 10} 龍門幣）</button>` : ''}</div></div>`;
@@ -233,9 +229,9 @@ function helpPanel(head) {
   return head('羅德島：荒原行者', '方舟主題開放世界動作刷寶') + `<div class="help"><div><h3>操作</h3>
   <p><kbd>W A S D</kbd> 移動　<kbd>左鍵</kbd>（按住）朝游標攻擊　<kbd>空白鍵</kbd>／<kbd>右鍵</kbd> 翻滾閃避（無敵）</p>
   <p><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 技能（消耗技力，技力會自動回復、攻擊命中也會回復）　<kbd>1–4</kbd> 腰包藥品</p>
-  <p><b>點一下畫面</b>鎖定滑鼠後，移動滑鼠自由轉動視角（像薩爾達），攻擊與技能朝鏡頭前方並自動鎖定附近敵人；<kbd>Esc</kbd> 解除鎖定。　<kbd>Z</kbd><kbd>X</kbd>／<kbd>滑鼠中鍵</kbd>拖曳 也能轉　<kbd>滾輪</kbd> 縮放</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
+  <p><b>固定 43° 斜俯視</b>，角色直立、前後分層。滑鼠游標瞄準，<kbd>滾輪</kbd>以游標為中心縮放，<kbd>Home</kbd>回到玩家；WASD 依畫面方向移動。</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
   <div><h3>玩法</h3><p>從營地出發，往東穿越三個區域：龍門外環荒野 → 切城廢墟 → 烏薩斯凍原，越往東越強；凍原南方的關口通往維多利亞 → 卡西米爾 → 伊比利亞 → 大炎，越往西越強。各地區有自己的特產素材、敵人與可捕捉生物。擊敗敵人可獲得經驗、龍門幣、素材與裝備（普通／精良／稀有／史詩／傳說）。金色名牌的是精英敵人，掉落更好的東西。</p>
-  <p>等級 20、40 需要精英化才能繼續升級，精英化也會解鎖新技能。裝備可以到年那裡強化，最高 +15。</p>
+  <p>等級 20、40 需要精英化才能繼續升級，精英化也會解鎖新技能。裝備向傑西卡購買、由年鍛造或重鑄、向米格魯升級，最高 +15。</p>
   <p>傷害分為<b style="color:#fff">物理</b>（受防禦減免）和<b style="color:#c79bff">法術</b>（受法抗百分比減免），和本家一樣。</p></div>
   <div class="p-foot"><label>音量 <input type="range" min="0" max="1" step=".1" value="${G.vol ?? 1}" data-vol></label><button data-act="save">存檔</button><button data-act="reset" class="warn">刪除存檔重來</button></div></div>`;
 }
@@ -285,6 +281,8 @@ modal.addEventListener('click', e => {
   if (d.belt !== undefined) { UI.beltSel = +d.belt; return rerender(); }
   const it = S.bag.find(x => x.uid === sel) || Object.values(S.equip).find(x => x?.uid === sel);
   switch (d.act) {
+    case 'camptab': UI.campTab = d.tab; UI.campFeedback = ''; break;
+    case 'camp': { const message = campAction(G, UI.cur?.slice(4), d); UI.campFeedback = message || '已完成'; G.sfx(message ? 'hurt' : 'loot'); G.save(); break; }
     case 'close': return UI.close();
     case 'htab': UI.htab = d.t; break;
     case 'plantall': { const n = G.plantAll(d.crop); G.msg(n ? `種下 ${n} 株${CROPS[d.crop].name}` :'沒有空地或種子', n ? '#6dff8f' : '#ff9b3d'); break; }

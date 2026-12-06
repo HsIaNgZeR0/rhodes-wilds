@@ -1,8 +1,8 @@
 // 核心：存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈
 import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TREES, KEY_REQ, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS } from './data.js';
 import { genWorld, solid, CAMP, BOSSES, WAYPOINTS, W, H, zoneIndexAt, PLOTS, KITCHEN, PEN, HOME } from './world.js';
-import { R } from './render3d.js';
-import { SpineAtlas } from './spine.js';
+import { R } from './render2d.js';
+import { placeCampNpcs, installCamp } from './camp.js';
 
 const SAVE_KEY = 'rhodesWilds.save.v1';
 export const G = { t: 0, enemies: [], projs: [], fx: [], drops: [], texts: [], tele: [], buffs: [], msgs: [] };
@@ -139,14 +139,8 @@ G.init = async () => {
   G.herdState = G.world.herds.map(() => ({ alive: false, cd: rnd() * 20 }));
   G.refreshStats(); G.P.hp = G.st.maxHp;
   await G.loadOp(G.S.op);
-  G.npcs = [
-    { id: 'kalts', name: '凱爾希', role: '精英化與技能', ch: 'char_003_kalts', dx: -3, dy: 2 },
-    { id: 'nian', name: '年', role: '鍛造：強化／分解／重鑄', ch: 'char_2014_nian', dx: 3, dy: 1 },
-    { id: 'jesica', name: '傑西卡', role: '軍需處：裝備買賣', ch: 'char_235_jesica', dx: -5, dy: -1 },
-    { id: 'flower', name: '調香師', role: '醫療站：藥品', ch: 'char_181_flower', dx: 5, dy: -2 },
-    { id: 'angel', name: '安潔莉娜', role: '委託板', ch: 'char_103_angel', dx: 1, dy: 4 },
-  ];
-  for (const n of G.npcs) { n.x = (CAMP.x + n.dx + .5) * TILE; n.y = (CAMP.y + n.dy + .5) * TILE; G.atlas.create(`assets/op/${n.ch}/`, 'build_' + n.ch, { fit: 120, anim: ['Relax', 'Idle'] }).then(s => n.sk = s).catch(() => { }); }
+  G.npcs = placeCampNpcs(G.world); installCamp(G);
+  for (const n of G.npcs) { G.atlas.create(`assets/op/${n.ch}/`, 'build_' + n.ch, { fit: 120, anim: ['Relax', 'Idle'] }).then(s => n.sk = s).catch(e => console.warn(`${n.name}模型載入失敗`, e)); }
   G.syncPets();
   G.buildMinimap();
   if (!G.S.bounties.length) G.newBounties();
@@ -365,7 +359,7 @@ G.gainXp = v => {
     G.sfx('level'); G.msg(`升級！等級 ${S.lv}　獲得 1 天賦點`, '#ffd35a');
     G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: 1.4 });
   }
-  if (S.lv >= cap && S.lv < MAX_LV) { S.xp = Math.min(S.xp, xpNeed(S.lv)); if (!G._capWarn) { G._capWarn = 1; G.msg(`已達等級上限，請找凱爾希進行精英化`, '#ffb050'); } }
+  if (S.lv >= cap && S.lv < MAX_LV) { S.xp = Math.min(S.xp, xpNeed(S.lv)); if (!G._capWarn) { G._capWarn = 1; G.msg(`已達等級上限，請使用右上角技能進行精英化`, '#ffb050'); } }
 };
 G.promote = () => {
   const S = G.S, req = ELITE_REQ[S.elite]; if (!req) return 'max';
@@ -377,14 +371,14 @@ G.promote = () => {
 G.skillUp = i => { const S = G.S; const arr = S.skillLv[S.op] ||= [1, 1, 1]; const l = arr[i]; if (l >= 7) return 'max'; const cost = SKILL_LV(l); if (!G.has(cost)) return 'poor'; if (l >= 4 && S.elite < 1) return 'elite'; G.pay(cost); arr[i]++; return 'ok'; };
 
 // ───────── 互動 ─────────
-G.nearNpc = () => G.npcs?.find(n => dist(n, G.P) < 110);
+G.nearNpc = () => { let nearest = null, best = 110; for (const n of G.npcs || []) { const d = dist(n, G.P); if (d < best) { nearest = n; best = d; } } return nearest; };
 G.interact = () => {
   const n = G.nearNpc(); if (n) { G.ui.open('npc_' + n.id); return; }
   const ci = G.world.chests.findIndex(c => near(c.x, c.y, 110) && !G.chestOpen(G.world.chests.indexOf(c))); if (ci >= 0) { G.openChest(ci); return; }
   if (G.homeSpot()) { G.ui.open('home'); return; }
   const wp = WAYPOINTS.find(w => Math.hypot((w.x + .5) * TILE - G.P.x, (w.y + .5) * TILE - G.P.y) < 110); if (wp) G.ui.open('map');
 };
-G.teleport = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.wp[id]) return; G.P.x = (w.x + .5) * TILE; G.P.y = (w.y + 1.6) * TILE; G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: .8 }); };
+G.teleport = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.wp[id]) return; R.resetCamera(); G.P.x = (w.x + .5) * TILE; G.P.y = (w.y + 1.6) * TILE; G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: .8 }); };
 
 // ───────── 委託與主線 ─────────
 G.newBounties = () => {
@@ -447,7 +441,7 @@ G.killEnemy = en => {
   const xp = Math.round((14 + en.lv * 6) * en.E.xp * (en.elite ? 3 : 1) * (S.lv > en.lv + 6 ? .3 : 1));
   G.gainXp(xp);
   // 委託
-  for (const b of S.bounties) { if (b.have >= b.n) continue; if (b.type === 'kill' && b.en === en.id) b.have++; else if (b.type === 'elite' && en.elite && zoneIndexAt(en.x / TILE, en.y / TILE) === b.z) b.have++; else if (b.type === 'boss' && b.en === en.id) b.have++; if (b.have === b.n) G.msg(`委託完成：${G.bountyText(b)}，回營地找安潔莉娜領獎`, '#5fe08a'); }
+  for (const b of S.bounties) { if (b.have >= b.n) continue; if (b.type === 'kill' && b.en === en.id) b.have++; else if (b.type === 'elite' && en.elite && zoneIndexAt(en.x / TILE, en.y / TILE) === b.z) b.have++; else if (b.type === 'boss' && b.en === en.id) b.have++; if (b.have === b.n) G.msg(`委託完成：${G.bountyText(b)}，請在右上角委託領獎`, '#5fe08a'); }
   if (en.boss) { S.bossKills[en.id] = (S.bossKills[en.id] || 0) + 1; G.bossState[en.bossIdx].alive = false; G.bossState[en.bossIdx].cd = 120; G.msg(`首領「${en.E.name}」已被擊敗！`, '#ffb52e'); G.shake(14); }
   if (st.leg.has('nova')) { G.fx.push({ k: 'ring', x: en.x, y: en.y, R: 180, t: 0, d: .4, c: '#aef4ff' }); for (const o of G.enemies) if (!o.dead && dist(o, en) < 180) o.stun = Math.max(o.stun, o.boss ? .3 : 1.5); }
   // 掉落
