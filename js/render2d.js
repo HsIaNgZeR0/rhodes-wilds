@@ -113,6 +113,7 @@ function actor(entity, slot, player = false) {
   const scale = zoom * slot.pixelToWorld, r = slot.rect();
   ellipse(x, y + 3 * zoom, (entity.r || 22) * zoom * .8, 7 * zoom, '#0a151855');
   ctx.save(); if (entity.dead || player && G.P.iframe > 0 && G.P.dodgeT <= 0) ctx.globalAlpha = .5;
+  if (!player && entity.flash > 0 && !entity.dead) ctx.filter = 'brightness(2.2) saturate(.4)';
   if (r.y >= 0) ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, x - r.w * scale / 2, y - (r.h - slot.foot) * scale, r.w * scale, r.h * scale);
   ctx.restore();
 }
@@ -150,6 +151,11 @@ R.render = () => {
     ellipse(x, y, 26 * zoom, 15 * zoom, '#594c3f');
     if (saved && CROPS[saved.crop]) { const amount = Math.min(1, (Date.now() - saved.t0) / 1000 / CROPS[saved.crop].grow); const h = (10 + amount * 20) * zoom; for (let k = -1; k <= 1; k++) { ctx.strokeStyle = amount >= 1 ? '#c2a96d' : '#7b9362'; ctx.lineWidth = 3 * zoom; ctx.beginPath(); ctx.moveTo(x + k * 12 * zoom, y + 4); ctx.lineTo(x + k * 12 * zoom + 4, y - h); ctx.stroke(); } if (amount >= 1) icon(saved.crop, x, y - h - 10, 22 * zoom); }
   });
+  // 敵人出手預警：近戰為紅色扇形、遠程為瞄準線，越接近出手越亮
+  for (const e of G.enemies) { if (e.dead || e.state !== 'wind') continue; const T = e.E.range ? .45 : .5, k = 1 - Math.max(0, e.windT) / T, [sx, sy] = coord(e.x, e.y); if (!visible(sx, sy)) continue; ctx.save();
+    if (e.E.range) { const [tx, ty] = coord(G.P.x, G.P.y); ctx.globalAlpha = .25 + k * .55; ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 1 + k * 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke(); }
+    else { const R = (e.r + G.P.r + 46) * zoom, a = e.ang || 0; ctx.translate(sx, sy); ctx.scale(1, SQUASH); ctx.globalAlpha = .18 + k * .4; ctx.fillStyle = '#ff3a2a'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, a - .9, a + .9); ctx.closePath(); ctx.fill(); ctx.globalAlpha = .7; ctx.strokeStyle = '#ff6a4a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R * k, a - .9, a + .9); ctx.stroke(); }
+    ctx.restore(); }
   for (const tele of G.tele) { ctx.save(); ctx.globalAlpha = .12 + .22 * Math.min(1, tele.t / tele.d); groundRing(tele.x, tele.y, tele.R, `rgb(${tele.c})`, 2, true); ctx.globalAlpha = .85; groundRing(tele.x, tele.y, tele.R, `rgb(${tele.c})`); ctx.restore(); }
   const queue = [];
   const minX = Math.floor((R.cam.x - 300) / BUCKET), maxX = Math.floor((R.cam.x + vw / zoom + 300) / BUCKET), minY = Math.floor((R.cam.y - 250) / BUCKET), maxY = Math.floor((R.cam.y + vh / (zoom * SQUASH) + 1200) / BUCKET);
@@ -162,12 +168,15 @@ R.render = () => {
   G.world.chests.forEach((c, i) => { const [x, y] = coord((c.x + .5) * TILE, (c.y + .5) * TILE); if (!visible(x, y, 40)) return; queue.push({ y: (c.y + .5) * TILE, draw: () => { const open = G.chestOpen(i); ctx.fillStyle = open ? '#514f43' : c.rare ? '#a98449' : '#566d73'; ctx.fillRect(x - 20 * zoom, y - 23 * zoom, 40 * zoom, 24 * zoom); ctx.fillStyle = '#adb6a3'; ctx.fillRect(x - 22 * zoom, y - (open ? 32 : 26) * zoom, 44 * zoom, 6 * zoom); if (!open && c.rare) label('稀有補給', x, y - 36 * zoom, '#e9c879', 10); } }); });
   for (const d of G.drops) { const [x, y] = coord(d.x, d.y); if (!visible(x, y, 80)) continue; queue.push({ y: d.y, draw: () => { if (d.gold) { ellipse(x, y - 6, 7 * zoom, 5 * zoom, '#ddba55'); } else { const id = d.stack; if (id) icon(id, x, y - 12 + d.z * .35, 26 * zoom); else if (d.item) { const im = image(G.ui.iconOf(G.base(d.item), d.item)); if (im.complete && im.naturalWidth) ctx.drawImage(im, x - 16, y - 30, 32, 32); label(d.item.name, x, y - 38, RAR[d.item.rar].c, 10); } } } }); }
   queue.sort((a, b) => a.y - b.y); for (const item of queue) item.draw();
-  for (const p of G.projs) { const [x, y] = coord(p.x, p.y); ellipse(x, y, Math.max(3, p.r * zoom), Math.max(3, p.r * zoom), p.c || '#a5dfff'); }
+  for (const p of G.projs) { const [x, y] = coord(p.x, p.y), [gx, gy] = coord(p.x, p.y + 50), sp = Math.hypot(p.vx, p.vy) || 1, L = 46 * zoom, r = Math.max(3, p.r * zoom), c = p.c || '#a5dfff';
+    ellipse(gx, gy, r * 1.1, r * .45, '#0a151866');
+    const tx = x - p.vx / sp * L, ty = y - p.vy / sp * L * SQUASH, gr = ctx.createLinearGradient(tx, ty, x, y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, c); ctx.strokeStyle = gr; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+    ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = 10; ellipse(x, y, r, r, c); ctx.restore(); ellipse(x, y, r * .45, r * .45, '#ffffffcc'); }
   effects();
   for (const e of G.enemies) if (!e.dead && !e.gone && (e.hp < e.maxHp || e.elite || e.boss || e.aggro)) { const [x, y] = coord(e.x, e.y); if (!visible(x, y)) continue; const top = y - Math.min(145, e.E.fit * .8) * zoom - 10; ctx.fillStyle = '#111a22bb'; ctx.fillRect(x - 25, top, 50, 5); ctx.fillStyle = e.elite || e.boss ? '#dba94a' : '#cf6864'; ctx.fillRect(x - 25, top, 50 * Math.max(0, e.hp / e.maxHp), 5); label(`Lv${e.lv} ${e.E.name}`, x, top - 5, e.elite || e.boss ? '#e7c98d' : '#dce7e8', 10); }
   for (const n of G.npcs || []) { const [x, y] = coord(n.x, n.y); if (!visible(x, y)) continue; label(n.name, x, y - 108 * zoom, '#9dd9e3'); label(n.role, x, y - 92 * zoom, '#b9c8ce', 10); }
   for (const w of [...WAYPOINTS, ...OUTPOSTS.filter(o => !WAYPOINTS.some(p => p.id === o.id))]) { const px = (w.x + .5) * TILE, py = (w.y + .5) * TILE, [x, y] = coord(px, py); if (!visible(x, y, 80)) continue; groundRing(px, py, 32, G.S.wp[w.id] ? '#84d2e1' : '#7c8789'); label(w.name, x, y - 30, '#b9e2e4', 10); }
-  for (const text of G.texts) { const [x, y] = coord(text.x, text.y); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - text.t); label(String(text.v ?? text.text ?? ''), x, y - text.t * 35, text.c, text.big ? 23 : 16); ctx.restore(); }
+  for (const text of G.texts) { const [x, y] = coord(text.x, text.y); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - text.t); const pop = text.t < .12 ? 1 + (.12 - text.t) * 4 : 1; label(String(text.v ?? text.text ?? '') + (text.big && !text.label ? '!' : ''), x, y - text.t * 35, text.c, Math.round((text.big ? text.label ? 22 : 28 : 17) * pop)); ctx.restore(); }
   if (P.hurtT > 0) { ctx.fillStyle = `rgba(180,36,28,${P.hurtT * .35})`; ctx.fillRect(0, 0, vw, vh); }
   R.metrics = { drawMs: performance.now() - started, visibleItems: queue.length, atlasSlots: G.atlas.slots.length, groundChunks: ground.cache.size };
 };

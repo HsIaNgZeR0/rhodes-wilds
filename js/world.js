@@ -297,7 +297,7 @@ export class Ground {
     const cx0 = Math.floor(cam.x / CPX), cy0 = Math.floor(cam.y / CPX), cx1 = Math.floor((cam.x + vw) / CPX), cy1 = Math.floor((cam.y + vh) / CPX);
     for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
       if (cx < 0 || cy < 0 || cx * CH >= W || cy * CH >= H) continue;
-      ctx.drawImage(this.chunk(cx, cy), Math.round(cx * CPX - cam.x), Math.round(cy * CPX - cam.y));
+      ctx.drawImage(this.chunk(cx, cy), cx * CPX - cam.x, cy * CPX - cam.y, CPX + 1.5, CPX + 1.5);
     }
   }
 }

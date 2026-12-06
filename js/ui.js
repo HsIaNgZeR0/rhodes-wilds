@@ -64,7 +64,7 @@ function buildHud() {
   </div><div id="menu">${MENU.map(([id, n, k]) => `<button data-open="${id}" title="${n}（${k}）"><svg viewBox="0 0 24 24">${MICON[id]}</svg><span>${n}</span><kbd>${k}</kbd></button>`).join('')}</div>
   <div id="tracker"></div>
   <div id="log"></div>
-  <div id="actionbar"><div id="skills"></div><div class="slot dodge" data-tip="翻滾閃避：短暫無敵（空白鍵或右鍵）"><b>⟳</b><em>SPACE</em><div class="cd"></div></div><div id="belt"></div></div>
+  <div id="actionbar"><div id="skills"></div><div class="slot dodge" data-tip="翻滾閃避：短暫無敵（空白鍵或右鍵）"><b>⟳</b><em>SPACE</em><div class="cd"></div><b class="cdn"></b></div><div id="belt"></div></div>
   <div id="prompt"></div>`;
   $('#hud').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) UI.toggle(b.dataset.open); const s = e.target.closest('[data-cast]'); if (s) G.cast(+s.dataset.cast); const p = e.target.closest('[data-pot]'); if (p) G.usePotion(G.S.belt[+p.dataset.pot]); });
 }
@@ -84,11 +84,15 @@ UI.tick = () => {
   op.skills.forEach((sk, i) => {
     const el = $(`#skills [data-cast="${i}"]`); if (!el) return; const cost = G.skillCost(i), un = G.skillUnlocked(i);
     el.classList.toggle('locked', !un); el.classList.toggle('ready', un && P.sp >= cost && P.skillCd[i] <= 0);
-    el.querySelector('.cd').style.height = un ? Math.max(0, 1 - P.sp / cost) * 100 + '%' : '100%';
+    el.querySelector('.cd').style.height = un ? Math.max(0, 1 - P.sp / cost, P.skillCd[i] > 0 ? 1 : 0) * 100 + '%' : '100%';
+    el.querySelector('.cdn').textContent = !un ? '' : P.skillCd[i] > 0 ? P.skillCd[i].toFixed(1) : P.sp < cost ? Math.ceil(cost - P.sp) : '';
   });
   $('.slot.dodge .cd').style.height = Math.max(0, P.dodgeCd / 1.1) * 100 + '%';
+  $('.slot.dodge .cdn').textContent = P.dodgeCd > 0 ? P.dodgeCd.toFixed(1) : '';
   // 腰包
-  $('#belt').innerHTML = S.belt.map((id, i) => { const c = CONSUM[id]; if (!c) return `<div class="slot empty"><em>${i + 1}</em></div>`; const cd = P.potCd[id] > 0 ? P.potCd[id] / c.cd : 0; return `<div class="slot pot" data-pot="${i}" data-tip="stack:${id}"><img src="${iconId(id)}"><em>${i + 1}</em><span class="n">${S.stack[id] || 0}</span><div class="cd" style="height:${cd * 100}%"></div></div>`; }).join('');
+  const beltKey = S.belt.join(',');
+  if (UI._beltKey !== beltKey) { UI._beltKey = beltKey; $('#belt').innerHTML = S.belt.map((id, i) => CONSUM[id] ? `<div class="slot pot" data-pot="${i}" data-tip="stack:${id}"><img src="${iconId(id)}"><em>${i + 1}</em><span class="n"></span><div class="cd"></div><b class="cdn"></b></div>` : `<div class="slot empty"><em>${i + 1}</em></div>`).join(''); }
+  $('#belt').querySelectorAll('.slot.pot').forEach(el => { const id = S.belt[+el.dataset.pot], c = CONSUM[id], n = S.stack[id] || 0, cdv = P.potCd[id] > 0 ? P.potCd[id] : 0; el.classList.toggle('none', n <= 0); el.querySelector('.n').textContent = n; el.querySelector('.cd').style.height = (cdv / c.cd * 100) + '%'; el.querySelector('.cdn').textContent = cdv > 0 ? Math.ceil(cdv) : ''; });
   // 首領血條
   const boss = G.enemies.find(e => e.boss && !e.dead && e.aggro);
   $('#bossbar').style.display = boss ? 'block' : 'none';
@@ -100,7 +104,7 @@ UI.tick = () => {
   const story = G.STORY[S.story];
   $('#tracker').innerHTML = `<div class="tk-h">主線</div><div class="tk-story">${esc(story.t)}</div><div class="tk-h">委託</div>` + S.bounties.map(b => `<div class="tk ${b.have >= b.n ? 'done' : ''}">${esc(G.bountyText(b))} <b>${b.have}/${b.n}</b></div>`).join('');
   // 訊息
-  $('#log').innerHTML = G.msgs.filter(m => G.t - m.t < 7).map(m => `<div style="color:${m.c};opacity:${Math.min(1, 7 - (G.t - m.t))}">${esc(m.text)}</div>`).join('');
+  $('#log').innerHTML = G.msgs.filter(m => G.t - m.t < 4).map(m => `<div style="color:${m.c};opacity:${Math.min(1, 4 - (G.t - m.t))}">${esc(m.text)}</div>`).join('');
   // 提示
   const n = G.nearNpc(); $('#prompt').style.display = P.dead ? 'block' : 'none';
   if (!P.dead && !UI.cur && (G._hintT = (G._hintT || 0) + 1) % 10 === 0) { const ci = G.world.chests.findIndex((c, i) => Math.hypot((c.x + .5) * 64 - P.x, (c.y + .5) * 64 - P.y) < 110 && !G.chestOpen(i)); UI._hint = n ? `<small>按 F 與${n.name}對話</small>` : ci >= 0 ? `<small>按 F 打開${G.world.chests[ci].rare ? '稀有' : ''}補給箱</small>` : G.homeSpot() ? '<small>按 F 打開家園（農田／炊事台／獸欄）</small>' : ''; }
@@ -110,7 +114,7 @@ UI.tick = () => {
 };
 function buildSkills() {
   const op = OPS[G.S.op];
-  $('#skills').innerHTML = op.skills.map((sk, i) => `<div class="slot skill" data-cast="${i}" data-tip="<b>${esc(sk.name)}</b>　Lv ${G.skillLevel(i)}<br>${esc(sk.text)}<br>消耗技力 ${G.skillCost(i)}${G.skillUnlocked(i) ? '' : `<br><span style=color:#ff9b3d>需要精英化 ${i}</span>`}"><img src="${IC(sk.id)}"><em>${'QER'[i]}</em><div class="cd"></div></div>`).join('');
+  $('#skills').innerHTML = op.skills.map((sk, i) => `<div class="slot skill" data-cast="${i}" data-tip="<b>${esc(sk.name)}</b>　Lv ${G.skillLevel(i)}<br>${esc(sk.text)}<br>消耗技力 ${G.skillCost(i)}${G.skillUnlocked(i) ? '' : `<br><span style=color:#ff9b3d>需要精英化 ${i}</span>`}"><img src="${IC(sk.id)}"><em>${'QER'[i]}</em><div class="cd"></div><b class="cdn"></b></div>`).join('');
 }
 
 // ───────── 面板 ─────────

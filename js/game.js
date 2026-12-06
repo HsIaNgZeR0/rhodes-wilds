@@ -769,8 +769,8 @@ G.img = src => { const i = new Image(); i.src = src; return i; };
 // ───────── 小地圖 ─────────
 G.buildMinimap = () => {
   const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const g = c.getContext('2d'); const w = G.world;
-  const zc = ['#5d6b4c', '#6f7d45', '#5b5a58', '#cfdbe6'];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const b = w.block[y * W + x]; g.fillStyle = b === 2 ? (w.zone[y * W + x] === 3 ? '#9fc6de' : '#2f5d74') : b ? 'rgba(20,20,20,.9)' : zc[w.zone[y * W + x]]; g.fillRect(x * 2, y * 2, 2, 2); }
+  const hx = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)], zc = ZONES.map(z => hx(z.ground[0])), rgb = (a, k) => `rgb(${a[0] * k | 0},${a[1] * k | 0},${a[2] * k | 0})`;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const b = w.block[y * W + x]; const z = w.zone[y * W + x]; g.fillStyle = b === 2 ? (z === 3 ? '#9fc6de' : z === 6 ? '#24414c' : z === 7 ? '#4a8a7a' : '#2f5d74') : rgb(zc[z] || zc[0], b ? .5 : .9); g.fillRect(x * 2, y * 2, 2, 2); }
   g.fillStyle = 'rgba(200,170,110,.6)'; for (const p of w.roadPts) g.fillRect(p.x * 2, p.y * 2, 2, 2);
   G.minimap = c;
 };
@@ -781,6 +781,7 @@ G.drawMinimap = () => {
   const sc = 1.6, px = P.x / TILE * 2, py = P.y / TILE * 2;
   g.save(); g.translate(S / 2, S / 2); g.scale(sc, sc); g.drawImage(G.minimap, -px, -py);
   for (const e of G.enemies) { if (e.dead) continue; g.fillStyle = e.boss ? '#ff3a2a' : e.elite ? '#ffb030' : '#e85a4a'; g.fillRect((e.x - P.x) / TILE * 2 - 1, (e.y - P.y) / TILE * 2 - 1, e.boss ? 4 : 2, e.boss ? 4 : 2); }
+  for (const o of OUTPOSTS) { if (WAYPOINTS.some(w => w.id === o.id)) continue; g.fillStyle = G.S.wp[o.id] ? '#6dff8f' : '#777'; g.beginPath(); g.moveTo(o.x * 2 - px, o.y * 2 - py - 4); g.lineTo(o.x * 2 - px + 4, o.y * 2 - py + 3); g.lineTo(o.x * 2 - px - 4, o.y * 2 - py + 3); g.fill(); }
   for (const w of WAYPOINTS) { g.fillStyle = G.S.wp[w.id] ? '#7fd4ff' : '#888'; g.fillRect(w.x * 2 - px - 2, w.y * 2 - py - 2, 4, 4); }
   BOSSES.forEach(b => { g.strokeStyle = '#ff5a4a'; g.lineWidth = 1; g.beginPath(); g.arc(b.x * 2 - px, b.y * 2 - py, 4, 0, 7); g.stroke(); });
   for (const n of G.npcs || []) { g.fillStyle = '#ffd35a'; g.fillRect((n.x - P.x) / TILE * 2 - 1, (n.y - P.y) / TILE * 2 - 1, 2, 2); }
