@@ -156,7 +156,10 @@ UI.rerender = rerender;
 let sel = null, shopMode = false;
 function render() {
   const n = UI.cur; let h = '';
-  const head = (t, sub = '') => `<div class="p-head"><div><h2>${t}</h2>${sub ? `<small>${sub}</small>` : ''}</div><button class="x" data-act="close">✕</button></div>`;
+  const pageKey = [n, UI.bagPage, UI.htab, UI.campTab, UI.helpPage].join(':');
+  const scrollTop = UI._pageKey === pageKey ? modal.querySelector('.p-body')?.scrollTop || 0 : 0;
+  UI._pageKey = pageKey;
+  const head = (t, sub = '') => `<header class="p-head"><div><h2 id="panel-title">${t}</h2>${sub ? `<small>${sub}</small>` : ''}</div><button class="x" data-act="close" aria-label="關閉面板">✕</button></header><div class="p-body">`;
   if (n?.startsWith('npc_')) h = campPanel(G, n.slice(4), head, UI.campTab);
   else if (n === 'bag') h = bagPanel(n, head);
   else if (n === 'talent') h = talentPanel(head);
@@ -169,7 +172,9 @@ function render() {
   else if (n === 'home') h = homePanel(head);
   else if (n.startsWith('outpost_')) h = outpostPanel(head, n.slice(8));
   UI.destroyMap?.(); UI.destroyMap = null;
-  modal.innerHTML = `<div class="panel p-${n}">${h}</div>`;
+  modal.innerHTML = `<section class="panel p-${n}" role="dialog" aria-modal="true" aria-labelledby="panel-title">${h}</div></section>`;
+  modal.querySelector('.p-body').scrollTop = scrollTop;
+  if (n === 'help') { const pages = ['controls', 'combat', 'world', 'settings']; modal.querySelectorAll('.help > div').forEach((el, i) => el.hidden = pages[i] !== (UI.helpPage || 'controls')); }
   if (n === 'map') drawBigMap();
 }
 // 背包＋裝備（傑西卡＝商店、年＝鍛造 共用此面板）
@@ -177,14 +182,15 @@ function render() {
 function copyOps() { const S = G.S, others = Object.entries(S.equips || {}).filter(([op, e]) => op !== S.op && OPS[op] && Object.values(e || {}).some(Boolean)); return others.length ? `<div class="copyeq">從其他幹員搬裝備：${others.map(([op]) => `<button data-act="copyeq" data-from="${op}"><img src="${IC(op)}">${OPS[op].name}</button>`).join('')}</div>` : ''; }
 // 裝備分類與排序（背包與倉庫共用）
 const eqCat = it => ['head', 'body', 'hands', 'feet'].includes(it.slot) ? 'armor' : String(it.slot).startsWith('token') ? 'token' : it.slot;
-const tabRow = (act, cur, list, count) => `<div class="ftabs">${list.map(([v, nm]) => `<button data-act="${act}" data-v="${v}" class="${cur === v ? 'on' : ''}">${nm}${count ? `<i>${count(v)}</i>` : ''}</button>`).join('')}</div>`;
+const tabRow = (act, cur, list, count) => `<div class="ftabs" aria-label="${act === 'helppage' ? '說明分類' : act === 'bagpage' ? '背包分類' : '物品分類'}">${list.map(([v, nm]) => `<button data-act="${act}" data-v="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">${nm}${count ? `<i>${count(v)}</i>` : ''}</button>`).join('')}</div>`;
+const sortRow = (kind, current, choices) => `<label class="sort-control">排序<select data-sort="${kind}">${choices.map(([v, label]) => `<option value="${v}" ${v === current ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`;
 function eqShown(list) {
   const bf = UI.bagF || 'all', bs = UI.bagSort || 'def'; let shown = list.filter(it => bf === 'all' || eqCat(it) === bf);
   const isort = { rar: (a, b) => b.rar - a.rar || b.plus - a.plus, plus: (a, b) => (b.plus || 0) - (a.plus || 0) || b.rar - a.rar, score: (a, b) => G.itemScore(b) - G.itemScore(a), lv: (a, b) => (b.ilvl || 0) - (a.ilvl || 0) }[bs];
   return isort ? [...shown].sort(isort) : shown;
 }
 const eqTabs = list => tabRow('bagf', UI.bagF || 'all', [['all', '全部'], ['weapon', '武器'], ['offhand', '副手'], ['armor', '防具'], ['mod', '模組'], ['badge', '徽章'], ['token', '信物']], v => v === 'all' ? list.length : list.filter(it => eqCat(it) === v).length)
-  + tabRow('bagsort', UI.bagSort || 'def', [['def', '原順序'], ['rar', '稀有度'], ['plus', '強化'], ['score', '評分'], ['lv', '物品等級']]);
+  + sortRow('bag', UI.bagSort || 'def', [['def', '原順序'], ['rar', '稀有度'], ['plus', '強化'], ['score', '評分'], ['lv', '物品等級']]);
 const itemCell = (it, act) => `<div class="cell r${it.rar}" data-act="${act}" data-uid="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}</div>`;
 function stashPanel(head) {
   const S = G.S, near = G.nearStash(), full = S.stashCap >= G.STASH_MAX, cost = G.stashCost();
@@ -210,17 +216,17 @@ function bagPanel(n, head) {
   const nameOf = k => (CONSUM[k] || MATS[k] || CROPS[k] || FOODS[k])?.name || k;
   const ssort = { def: (a, b) => CAT_ORDER.indexOf(stCat(a[0])) - CAT_ORDER.indexOf(stCat(b[0])) || val(a[0]) - val(b[0]), n: (a, b) => b[1] - a[1], val: (a, b) => val(b[0]) - val(a[0]), name: (a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]), 'zh-Hant') }[ss];
   const stTabs = tabRow('stf', sf, [['all', '全部'], ['heal', '回復'], ['buff', '作戰'], ['special', '特殊'], ['food', '料理'], ['hunt', '狩獵'], ['farm', '種植'], ['xp', '經驗'], ['mat', '素材']], v => v === 'all' ? own.length : own.filter(([k]) => stCat(k) === v).length)
-    + tabRow('stsort', ss, [['def', '依分類'], ['n', '數量'], ['val', '價值'], ['name', '名稱']]);
+    + sortRow('stack', ss, [['def', '依分類'], ['n', '數量'], ['val', '價值'], ['name', '名稱']]);
   const stacks = own.filter(([k]) => sf === 'all' || stCat(k) === sf).sort(ssort).map(([k, v]) => `<div class="cell st" data-stack="${k}" data-tip="stack:${k}"><img src="${iconId(k)}"><span class="n">${v}</span></div>`).join('');
   let side = '';
   const it = S.bag.find(x => x.uid === sel) || Object.values(S.equip).find(x => x?.uid === sel);
   if (forge) side = forgeSide(it);
   else if (shop) side = shopSide();
   else if (it) side = `<div class="detail">${tipHtml(it)}<div class="btns">${S.bag.includes(it) ? `<button data-act="equip">裝備</button><button data-act="lock">${it.lock ? '解鎖' : '鎖定'}</button><button data-act="salv" class="warn">分解</button>` : `<button data-act="unequip">卸下</button>`}</div></div>`;
-  else side = `<div class="stats">${stats.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="power">戰力 <b>${st.power}</b></div>`;
+  else side = `<div class="stats">${stats.slice(0, 6).map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><details class="attributes"><summary>更多屬性</summary><div class="stats">${stats.slice(6).map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></details><div class="power">戰力 <b>${st.power}</b></div>`;
   const tools = `<div class="bagtools"><span>${S.bag.length}/${G.BAG_MAX}</span><button data-act="sort">整理</button><button data-act="openstash" ${G.nearStash() ? '' : 'disabled title="只能在營地或前哨營地使用"'}>倉庫</button><button data-act="salvall" class="warn" title="分解所有未鎖定、未比目前更好的普通／精良裝備">分解低階</button>${shop ? '<button data-act="sellall" class="warn">出售低階</button>' : ''}</div>`;
   return title + `<div class="bagwrap"><div class="col-eq"><div class="eqgrid">${eq}</div><div class="opname"><img src="${IC(S.op)}">${OPS[S.op].name}<small>${OPS[S.op].cls} · Lv${S.lv} · 專屬裝備</small></div>${copyOps()}${side}</div>
-    <div class="col-bag">${tools}${bagTabs}<div class="grid">${bag || '<div class="empty-t">這個分類沒有裝備</div>'}</div><h4>素材與消耗品<small>　消耗品可拖曳到腰包（或點擊後按 1–4 設定）</small></h4>${stTabs}<div class="grid sm">${stacks || '<div class="empty-t">這個分類沒有物品</div>'}</div></div></div>`;
+    <div class="col-bag">${tabRow('bagpage', UI.bagPage || 'gear', [['gear', '裝備背包'], ['items', '素材與消耗品']])}${UI.bagPage === 'items' ? `<div class="section-caption">持有 ${own.length} 種物品 · 消耗品點選後按 1–4 設定腰包</div>${stTabs}<div class="grid sm">${stacks || '<div class="empty-t">這個分類沒有物品</div>'}</div>` : `${tools}${bagTabs}<div class="grid">${bag || '<div class="empty-t">這個分類沒有裝備</div>'}</div>`}</div></div>`;
 }
 function forgeSide(it) {
   if (!it) return `<div class="detail hint">從背包或裝備欄點選一件裝備。<br><br>・<b>強化</b> +1～+15：+5 起有失敗機率，+10 以上失敗會降一階（像黑色沙漠／天堂的衝裝）。<br>・<b>分解</b>：換取素材，史詩以上可能出模組數據塊。<br>・<b>重鑄</b>：消耗模組數據塊，重骰一條詞條。</div>`;
@@ -256,7 +262,7 @@ function talentPanel(head) {
   const brs = tr.branches.map((b, i) => `<div class="tbr" style="--c:${b.c};left:${TX(1.5 + i * 3)}px"><b>${b.n}</b><small>已投入 ${G.branchSpent(i)}</small></div>`).join('');
   return head('天賦', `${op.name}專屬天賦樹　每升 1 級 +1 點、每次精英化 +3 點；每位幹員各自計算`) +
     `<div class="twrap"><div class="tside"><img src="${IC(S.op)}"><div class="tsn">${op.name}<small>${op.cls}　Lv${S.lv}　精英 ${S.elite}</small></div><div class="tpts"><small>可用天賦點</small><b>${pts}</b><small>共 ${G.talentTotal()} 點</small></div><div id="tdetail">${talentDetail(UI.talHover)}</div><button data-act="talreset" class="warn">重置此幹員天賦（${S.lv * 50} 龍門幣）</button></div>
-    <div class="ttree"><svg width="880" height="500">${lines}</svg>${brs}${nodes}</div></div>`;
+    <div class="treeviewport" tabindex="0" aria-label="天賦樹，可左右捲動"><div class="ttree"><svg width="880" height="500">${lines}</svg>${brs}${nodes}</div></div></div>`;
 }function skillPanel(head, atKalts) {
   const S = G.S, op = OPS[S.op], req = ELITE_REQ[S.elite];
   const elite = req ? `<div class="elitebox"><h3>精英化 ${S.elite} → ${S.elite + 1}</h3><div>需要等級 ${req.lv}（目前 ${S.lv}）</div><div class="cost"><span class="mat ${S.gold >= req.gold ? '' : 'no'}"><img src="${IC('GOLD')}">${fmt(req.gold)}</span>${Object.entries(req.mats).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${IC(k)}">${MATS[k].name} ${S.stack[k] || 0}/${v}</span>`).join('')}</div><div class="hint">效果：大幅提升屬性、解鎖第 ${S.elite + 2} 個技能、等級上限提升、獲得 3 天賦點。全幹員共用。</div>${atKalts ? '<button data-act="promote" class="big">進行精英化</button>' : '<div class="hint">請到營地找凱爾希進行精英化。</div>'}</div>` : '<div class="elitebox"><h3>已完成精英化 2</h3></div>';
@@ -284,7 +290,7 @@ function potionPanel(head) {
   <div class="potfree"><button data-act="fullheal">免費治療（回滿生命與技力）</button></div>`;
 }
 function helpPanel(head) {
-  return head('羅德島：荒原行者', '方舟主題開放世界動作刷寶') + `<div class="help"><div><h3>操作</h3>
+  return head('羅德島：荒原行者', '操作、戰鬥與系統說明') + tabRow('helppage', UI.helpPage || 'controls', [['controls', '操作'], ['combat', '戰鬥'], ['world', '探索與養成'], ['settings', '設定與存檔']]) + `<div class="help"><div><h3>操作</h3>
   <p><kbd>W A S D</kbd> 移動　<kbd>左鍵</kbd>（按住）朝游標攻擊　<kbd>空白鍵</kbd>／<kbd>右鍵</kbd> 翻滾閃避（無敵）</p>
   <p><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 技能（消耗技力，技力會自動回復、攻擊命中也會回復）　<kbd>1–4</kbd> 腰包藥品</p>
   <p><b>固定 43° 斜俯視</b>，角色直立、前後分層。滑鼠游標瞄準，<kbd>滾輪</kbd>以游標為中心縮放，<kbd>Home</kbd>回到玩家；WASD 依畫面方向移動。</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
@@ -327,6 +333,7 @@ modal.addEventListener('contextmenu', e => {
   if (UI.cur === 'npc_jesica') { sell(uid); } else { G.equip(uid); sel = null; } hideTip(); rerender();
 });
 function sell(uid) { const i = G.S.bag.findIndex(x => x.uid === uid); if (i < 0 || G.S.bag[i].lock) return; G.S.gold += G.sellPrice(G.S.bag[i]); G.S.bag.splice(i, 1); G.sfx('loot'); }
+modal.addEventListener('change', e => { const kind = e.target.dataset.sort; if (kind) { if (kind === 'bag') UI.bagSort = e.target.value; else UI.stSort = e.target.value; rerender(); } });
 modal.addEventListener('input', e => { if (e.target.dataset.vol !== undefined) G.vol = +e.target.value; });
 modal.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-item],[data-eq],[data-tal],[data-op],[data-tp],[data-buy],[data-buyp],[data-belt],[data-stack],[data-seed]');
@@ -344,6 +351,8 @@ modal.addEventListener('click', e => {
   if (d.belt !== undefined) { UI.beltSel = +d.belt; return rerender(); }
   const it = S.bag.find(x => x.uid === sel) || Object.values(S.equip).find(x => x?.uid === sel);
   switch (d.act) {
+    case 'bagpage': UI.bagPage = d.v; break;
+    case 'helppage': UI.helpPage = d.v; break;
     case 'camptab': UI.campTab = d.tab; UI.campFeedback = ''; break;
     case 'camp': { if (d.custom) { const v = Math.floor(+t.parentElement.querySelector('input')?.value || 0); d.n = String(Math.max(1, Math.min(999, v || 1))); }
       const message = campAction(G, UI.cur?.slice(4), d); UI.campFeedback = message || '已完成'; G.sfx(message ? 'hurt' : 'loot'); G.save(); break; }
