@@ -122,7 +122,6 @@ const canvas = document.getElementById('game');
 G.init = async () => {
   G.S = G.load();
   G.world = genWorld();
-  G.atlas = new SpineAtlas();
   R.init(G); G.R = R;
   G.P = { x: G.S.pos.x, y: G.S.pos.y, r: 22, hp: 1, sp: 30, face: 1, atkCd: 0, dodgeCd: 0, dodgeT: 0, iframe: 0, stun: 0, dead: 0, undyingCd: 0, skillCd: [0, 0, 0], potCd: {}, hot: null, aimX: 1, aimY: 0, act: 0 };
   if (solid(G.world, G.P.x, G.P.y)) { G.P.x = (CAMP.x + .5) * TILE; G.P.y = (CAMP.y + 2.5) * TILE; }

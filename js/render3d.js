@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { TILE, ZONES, RAR, MATS, CROPS } from './data.js';
 import { W, H, CAMP, BOSSES, WAYPOINTS, PLOTS, groundColor, fbm, hash, zoneIndexAt } from './world.js';
-import { CELL, SIZE } from './spine.js';
+import { CELL, SIZE, SpineAtlas } from './spine.js';
 
 const U = 1 / TILE;                       // 像素 → 世界單位（1 格 = 1）
 export const R = {};
@@ -23,7 +23,7 @@ R.init = (game) => {
   G = game;
   const glc = document.getElementById('gl');
   renderer = new THREE.WebGLRenderer({ canvas: glc, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -33,10 +33,10 @@ R.init = (game) => {
   camera = new THREE.PerspectiveCamera(42, 1, .5, 200);
   hemi = new THREE.HemisphereLight(0xdfeeff, 0x4a4030, 1.25); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xfff0d8, 2.2); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 1; sc.far = 90; sun.shadow.bias = -.0008; sun.shadow.normalBias = .03;
+  sun.shadow.mapSize.set(1536, 1536); const sc = sun.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 1; sc.far = 90; sun.shadow.bias = -.0008; sun.shadow.normalBias = .03;
   scene.add(sun, sun.target);
   overlay = document.getElementById('game'); octx = overlay.getContext('2d');
-  atlasTex = new THREE.CanvasTexture(G.atlas.canvas); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.minFilter = THREE.LinearFilter; atlasTex.generateMipmaps = false;
+  G.atlas = new SpineAtlas(renderer, THREE); atlasTex = G.atlas.texture; atlasTex.colorSpace = THREE.SRGBColorSpace;
   R.spriteMat = new THREE.MeshBasicMaterial({ map: atlasTex, alphaTest: .35, side: THREE.DoubleSide, fog: true });
   R.spriteMatT = new THREE.MeshBasicMaterial({ map: atlasTex, alphaTest: .1, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false });
   buildTerrain(); buildObjects();
@@ -328,7 +328,7 @@ R.render = () => {
   if (R.flag) R.flag.rotation.y = Math.sin(t * 1.7) * .25;
   for (const b of R.beacons) { const on = G.S.wp[b.w.id]; b.gem.position.y = 2.8 + Math.sin(t * 2) * .15; b.gem.rotation.y = t; b.gem.material.color.set(on ? 0x7fd4ff : 0x888888); b.ring.material.color.set(on ? 0x7fd4ff : 0x666666); b.ring.scale.setScalar(1 + Math.sin(t * 2) * .05); }
   // Spine 圖集上傳（約 30fps）
-  R.acc = (R.acc || 0) + dt; if (R.acc > 1 / 30) { R.acc = 0; atlasTex.needsUpdate = true; }
+  
   // 玩家
   const pa = P.iframe > 0 && !P.dead && P.dodgeT <= 0 ? .55 : 1;
   if (P.walk) P.walk.face = P.battle.face = faceOf(P.ang ?? 0);

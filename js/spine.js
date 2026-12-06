@@ -2,12 +2,15 @@
 export const CELL = 256, SIZE = 2048, COLS = SIZE / CELL, FOOT = 30;
 
 export class SpineAtlas {
-  constructor() {
-    this.canvas = document.createElement('canvas');
-    this.canvas.width = this.canvas.height = SIZE;
-    const gl = this.canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
-    if (!gl || !window.spine?.webgl) throw new Error('瀏覽器不支援 WebGL');
+  // three：Three.js 的 WebGLRenderer。Spine 直接畫進同一個 GL 環境的渲染目標，省掉每幀「畫布→CPU→貼圖」的大量複製（舊版卡頓主因）
+  constructor(three, THREE) {
+    if (!window.spine?.webgl) throw new Error('瀏覽器不支援 WebGL');
+    this.three = three;
+    this.canvas = three.domElement;
+    const gl = three.getContext();
     this.gl = gl;
+    this.rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.texture = this.rt.texture;
     this.ctx = new spine.webgl.ManagedWebGLRenderingContext(gl);
     this.renderer = new spine.webgl.SceneRenderer(this.canvas, this.ctx, true);
     this.cache = new Map(); this.slots = []; this.free = []; this.next = 0;
@@ -68,7 +71,9 @@ export class SpineAtlas {
     return slot;
   }
   update(dt) {
-    const gl = this.gl, r = this.renderer;
+    const gl = this.gl, r = this.renderer, T = this.three;
+    T.setRenderTarget(this.rt); const fb = T.properties.get(this.rt).__webglFramebuffer;
+    T.resetState(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.viewport(0, 0, SIZE, SIZE);
     gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     const cam = r.camera; cam.position.x = SIZE / 2; cam.position.y = SIZE / 2; cam.viewportWidth = SIZE; cam.viewportHeight = SIZE; cam.update();
@@ -86,5 +91,6 @@ export class SpineAtlas {
       r.begin(); r.drawSkeleton(s.sk, true); r.end();
     }
     gl.disable(gl.SCISSOR_TEST);
+    T.resetState(); T.setRenderTarget(null);
   }
 }
