@@ -47,10 +47,10 @@ function label(text, x, y, color = '#dce7e8', size = 12) {
 
 // 新地區沿用共用的平面布景形狀，造型在首次可見時快取。
 function propArt(o) {
-  const key = `${o.k}:${Math.floor(o.v * 3)}:${o.z}:${o.collapsed ? 1 : 0}`;
+  const key = `${o.k}:${Math.floor(o.v * 3)}:${o.z}:${o.collapsed ? 1 : 0}:${o.k === 'tower' ? Math.floor(o.hgt / 3.2) : 0}`;
   if (art.has(key)) return art.get(key);
-  const c = document.createElement('canvas'); c.width = 420; c.height = 440; const g = c.getContext('2d');
-  const x = 210, foot = 402, k = o.k, snow = o.z === 3;
+  const c = document.createElement('canvas'); c.width = o.k === 'tower' ? 640 : 420; c.height = o.k === 'tower' ? 1100 : 440; const g = c.getContext('2d');
+  const x = c.width / 2, foot = c.height - 38, k = o.k, snow = o.z === 3;
   const box = (w, h, depth, color) => {
     const top = foot - h, skew = depth * .5, dy = depth * .35;
     g.fillStyle = '#0b101540'; g.beginPath(); g.ellipse(x + 12, foot + 4, w * .65, 13, 0, 0, 7); g.fill();
@@ -59,8 +59,8 @@ function propArt(o) {
     g.fillStyle = snow ? '#dae4e8' : '#8e9188'; g.beginPath(); g.moveTo(x - w / 2, top); g.lineTo(x - w / 2 + skew, top - dy); g.lineTo(x + w / 2 + skew, top - dy); g.lineTo(x + w / 2, top); g.fill();
   };
   if (['tower','brick','hut','pagoda','lighthouse','hull','bunker','container','traincar','wreck'].includes(k)) {
-    const tall = ['tower','brick','pagoda','lighthouse'].includes(k), w = k === 'hull' ? 320 : tall ? 150 : k === 'bunker' ? 140 : 120;
-    const h = k === 'hull' ? 150 : k === 'tower' ? o.collapsed ? 115 : 250 : k === 'lighthouse' ? 270 : k === 'pagoda' ? 210 : k === 'brick' ? 190 : 95;
+    const tall = ['tower','brick','pagoda','lighthouse'].includes(k), w = k === 'tower' ? 410 : k === 'hull' ? 320 : tall ? 150 : k === 'bunker' ? 140 : 120;
+    const h = k === 'hull' ? 150 : k === 'tower' ? o.collapsed ? 200 : Math.max(410, Math.min(830, o.hgt * 64)) : k === 'lighthouse' ? 270 : k === 'pagoda' ? 210 : k === 'brick' ? 190 : 95;
     box(w, h, tall ? 70 : 48, k === 'brick' ? '#875a4b' : k === 'container' ? '#586c6b' : k === 'pagoda' ? '#ddd3b5' : '#646d71');
     if (tall || k === 'hull') {
       for (let yy = foot - h + 24; yy < foot - 45; yy += 48) {
@@ -86,14 +86,15 @@ function propArt(o) {
   } else if (k === 'hwy') {
     g.fillStyle = '#656b6c'; g.fillRect(x - 110, foot - 220, 220, 25); g.fillStyle = '#858782'; g.fillRect(x - 85, foot - 205, 28, 205); g.fillRect(x + 57, foot - 205, 28, 205);
   } else { box(55, 35, 26, '#656a64'); }
-  const value = { canvas: c, foot, width: c.width }; art.set(key, value); return value;
+  const value = { canvas: c, foot: foot - (k === 'tower' ? 140 : 0), width: c.width }; art.set(key, value); return value;
 }
 
 function prop(o) {
   const [x, y] = coord((o.x + .5) * TILE, (o.y + .5) * TILE);
   ctx.save(); ctx.translate(x, y); ctx.scale(zoom, zoom);
   // 站在高物件背後時僅淡化遮住玩家的部分，腳底排序仍保留。
-  const fade = o.y * TILE > G.P.y && Math.abs((o.x + .5) * TILE - G.P.x) < 100 && ((o.y + .5) * TILE - G.P.y) < 210;
+  const tall = o.k === 'tower', halfWidth = tall ? 240 : 100, coverDepth = tall ? Math.min(830, (o.hgt || 8) * TILE) / SQUASH + 180 : 210;
+  const fade = o.y * TILE > G.P.y && Math.abs((o.x + .5) * TILE - G.P.x) < halfWidth && ((o.y + .5) * TILE - G.P.y) < coverDepth;
   if (fade && !['grass','flower','debris','drift','rubble','rock'].includes(o.k)) ctx.globalAlpha = .38;
   if (originalArt.has(o.k)) drawObj(ctx, o, 0, 0, G.t);
   else { const a = propArt(o); ctx.drawImage(a.canvas, -a.width / 2, -a.foot); }
@@ -148,8 +149,8 @@ R.render = () => {
   });
   for (const tele of G.tele) { ctx.save(); ctx.globalAlpha = .12 + .22 * Math.min(1, tele.t / tele.d); groundRing(tele.x, tele.y, tele.R, `rgb(${tele.c})`, 2, true); ctx.globalAlpha = .85; groundRing(tele.x, tele.y, tele.R, `rgb(${tele.c})`); ctx.restore(); }
   const queue = [];
-  const minX = Math.floor((R.cam.x - 300) / BUCKET), maxX = Math.floor((R.cam.x + vw / zoom + 300) / BUCKET), minY = Math.floor((R.cam.y - 100) / BUCKET), maxY = Math.floor((R.cam.y + vh / (zoom * SQUASH) + 400) / BUCKET);
-  for (let by = minY; by <= maxY; by++) for (let bx = minX; bx <= maxX; bx++) for (const o of buckets.get(`${bx},${by}`) || []) { const [x, y] = coord((o.x + .5) * TILE, (o.y + .5) * TILE); if (visible(x, y, 400)) queue.push({ y: (o.y + .5) * TILE, draw: () => prop(o) }); }
+  const minX = Math.floor((R.cam.x - 300) / BUCKET), maxX = Math.floor((R.cam.x + vw / zoom + 300) / BUCKET), minY = Math.floor((R.cam.y - 250) / BUCKET), maxY = Math.floor((R.cam.y + vh / (zoom * SQUASH) + 1200) / BUCKET);
+  for (let by = minY; by <= maxY; by++) for (let bx = minX; bx <= maxX; bx++) for (const o of buckets.get(`${bx},${by}`) || []) { const [x, y] = coord((o.x + .5) * TILE, (o.y + .5) * TILE); if (visible(x, y, o.k === 'tower' ? 900 : 400)) queue.push({ y: (o.y + .5) * TILE, draw: () => prop(o) }); }
   const addActor = (e, slot, player = false) => queue.push({ y: e.y, draw: () => actor(e, slot, player) });
   for (const e of G.enemies) if (!e.gone) addActor(e, e.sk);
   for (const n of G.npcs || []) addActor(n, n.sk);
