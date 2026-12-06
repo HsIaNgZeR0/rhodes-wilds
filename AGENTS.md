@@ -1,27 +1,64 @@
 # 開發交接：羅德島：荒原行者（rhodes-wilds）
 
-明日方舟同人 3D 開放世界動作刷寶（參考 MC Dungeons）。純靜態網頁：Three.js r170＋Spine 3.8 看板角色，沒有建置步驟。
-GitHub：HsIaNgZeR0/rhodes-wilds（main），Pages：https://hsiangzer0.github.io/rhodes-wilds/
+明日方舟同人 3D 開放世界動作刷寶（參考 MC Dungeons，加上黑色沙漠式衝裝）。純靜態網頁：Three.js r170＋Spine 3.8 看板角色，**沒有建置步驟**，改完存檔重新整理即可。
+
+- 本機資料夾：`C:\Users\a0966\Documents\Codex\2026-10-29\b\outputs\CLAUDE\rhodes-wilds`
+- GitHub：https://github.com/HsIaNgZeR0/rhodes-wilds （main 分支，公開）
+- 線上版：https://hsiangzer0.github.io/rhodes-wilds/ （推上 main 後 1～2 分鐘自動部署）
 
 ## 必守規則
-- 一律繁體中文（介面、註解、commit）。
-- 素材：幹員、敵人、藥品、部分裝備優先用明日方舟本家／終末地官方素材；環境美術要符合原作氛圍（外環＝工業郊區荒原、切城＝城市廢墟、烏薩斯＝雪原），不要做成森林。
-- 推送前先 `git pull --rebase`，不要 force push；改 JS 要換 index.html importmap 裡所有 `?v=` 版本標籤；新增 JS 模組要加進 importmap。
-- 開工前看 `git log`，**不要和另一邊同時改同一個檔案**。
+- 一律繁體中文（介面、註解、commit 訊息）。
+- 素材：幹員、敵人、藥品、部分裝備優先用明日方舟本家／終末地官方素材（PRTS、isHarryh/Ark-Models）；環境美術符合原作氛圍：外環＝工業郊區荒原、切城＝城市廢墟、烏薩斯＝雪原。**除了家園之外不要做成森林**。
+- 推送前先 `git pull --rebase`，不要 force push。
+- 改任何 JS／CSS 都要把 `index.html` 裡**所有** `?v=` 版本標籤一起換新（例如 `20261206-3` → `20261207-1`），否則玩家會讀到舊快取；新增 JS 模組要加進 importmap。
+- **不要和 Claude 同時改同一個檔案**：開工前看 `git log` 與本檔「目前狀態」，並告訴使用者你要改哪些檔。
+- 新存檔欄位一定要在 `newSave()` 給預設值（`G.load` 會把舊存檔與預設合併）。
+
+## 如果你的環境不能直接寫入這個資料夾／不能推送
+1. 先 `git clone https://github.com/HsIaNgZeR0/rhodes-wilds.git` 拿最新版（不要用舊的複本）。
+2. 在你的複本改好、測過後，產出 `git diff` 修補檔（或完整的修改後檔案），交給使用者。
+3. 使用者會轉給 Claude 套用並推送。修補檔請註明根據哪一個 commit（`git log -1 --oneline`）。
+
+## 本機執行與測試
+```
+node scripts/serve.js . 8806
+```
+開 http://127.0.0.1:8806/ ，按「開始作戰」。（必須用伺服器開，直接雙擊 index.html 會因 ES module 載入失敗。）
+- 主控台測試掛鉤：`window.RW`（就是 `G`）。例：`RW.step(1/60)` 手動推進一幀、`RW.S` 存檔物件、`RW.P` 玩家、`RW.enemies`、`RW.P.x = 60*64` 瞬移。
+- 存檔在 localStorage `rhodesWilds.save.v1`；`RW.reset()` 刪檔重來。
+- 效能量測：`const t=performance.now(); RW.step(1/60); RW.R.render(); performance.now()-t`。
 
 ## 檔案
 | 檔案 | 內容 |
 |---|---|
-| js/data.js | 幹員、技能、敵人、區域、裝備底材、詞條、天賦、作物 CROPS、狩獵物 ANIMALS、料理 FOODS |
-| js/world.js | 地圖生成（220×140 格）、區域、家園 HOME／PLOTS／PEN、出怪點／獸群／補給箱 |
-| js/render3d.js | Three.js 場景、地形、低多邊形物件、Spine 看板、特效、2D 疊加層（血條、傷害數字） |
-| js/game.js | 存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈（`window.RW` 為測試掛鉤） |
-| js/ui.js | HUD 與所有面板 |
-| js/spine.js | Spine 圖集（離屏 WebGL） |
-| js/icons.js | 自繪 SVG 圖示 |
+| index.html | 畫布 `#gl`（3D）＋`#game`（2D 疊加）、HUD、importmap（`?v=` 版本） |
+| css/style.css | 方舟風深色介面：HUD、面板、提示框、家園 |
+| js/data.js | 所有數值資料：幹員 OPS（技能）、敵人 ENEMIES、區域 ZONES、稀有度 RAR、素材 MATS、消耗品 CONSUM、裝備欄 SLOTS、底材 BASES、詞條 AFFIX、傳說效果 LEGEND、天賦 TALENTS、作物 CROPS、狩獵物 ANIMALS、料理 FOODS、售價 SELL |
+| js/world.js | 地圖生成 `genWorld()`（220×140 格）：區塊 block（0 可走／1 障礙／2 水）、區域、物件、出怪點 packs、獸群 herds、補給箱 chests、道路；常數 CAMP、HOME、PLOTS、KITCHEN、PEN、GATES、BOSSES、WAYPOINTS |
+| js/render3d.js | Three.js 場景：地形（頂點色＋高度 `heightAt`，僅視覺）、水、低多邊形物件（InstancedMesh）、Spine 看板、特效、作物／寵物／補給箱動態、2D 疊加層（血條、傷害數字、名牌）、相機（Z/X/中鍵旋轉、滾輪縮放） |
+| js/game.js | 核心：存檔、屬性計算、裝備／強化／分解／重鑄、輸入、移動碰撞、戰鬥與傷害、技能、藥品、經驗與精英化、NPC 互動、委託與主線、敵人 AI 與首領機制、掉落、出怪管理、家園（種田／料理／獸欄）、捕獲、補給箱、主迴圈 |
+| js/ui.js | HUD 與所有面板：背包（傑西卡商店、年的鍛造共用）、天賦、技能（凱爾希）、幹員、地圖、委託（安潔莉娜）、藥品（調香師）、家園、說明 |
+| js/spine.js | `SpineAtlas`：所有角色畫進同一張 2048 渲染目標（格子 256，共 64 格），直接共用 Three.js 的 GL 環境 |
+| js/icons.js | 自繪 SVG 圖示（找不到官方圖的武器、防具、藥品） |
+| vendor/ | three.module.min.js（r170）、spine-webgl-3.8.js |
+| scripts/serve.js | 無快取靜態伺服器 |
+| assets/op/ | 幹員 Spine：戰鬥模型 `<id>.skel/.atlas/.png`＋基建小人 `build_<id>.*`（走路用） |
+| assets/enemy/、assets/animal/ | 敵人與生息演算動物 Spine |
+| assets/icon/ | 官方圖示（頭像、技能、素材、料理、模組等），用 `IC(name)` 取路徑 |
 
-座標：遊戲邏輯用像素（1 格＝64），render3d 轉成世界單位（1 格＝1）。存檔 localStorage `rhodesWilds.save.v1`；新欄位要在 `G.load` 補預設值。
-本機測試：`node scripts/serve.js . 8806`，開 http://127.0.0.1:8806/ ；`RW.step(dt)` 可手動推進。
+## 架構重點
+- **座標**：遊戲邏輯用像素（1 格＝`TILE`＝64）；render3d 轉成世界單位（1 格＝1）。碰撞是 2D 格子，地形高度只影響畫面。
+- **主迴圈**（game.js `loop`）：`G.step(dt)` 更新邏輯 → `G.atlas.update(dt)` 畫 Spine → `G.render()`（`R.render()`＋小地圖）→ UI tick。面板開啟時 `G.paused`（NPC、背包、家園面板除外）。
+- **角色顯示**：每個角色向圖集要一格（`G.atlas.create(base, file, {fit, anim})` 回傳 slot，有 `play/dispose/face/tint/visible`）。3D 中是面向相機的平面，UV 對到該格。幹員走路時切換成基建小人模型（戰鬥模型沒有 Move 動畫）。用完一定要 `slot.dispose()`，否則圖集 64 格會滿。
+- **傷害**：物理＝攻擊減防禦（敵人用方舟式固定減免；玩家受傷用 raw²/(raw+def)）；法術＝法抗百分比；真實傷害無視防禦。
+- **敵人數值**：`enemyStats()`，HP `(60+lv*28+lv²*.9)*E.hp`、攻擊 `(20+lv*7+lv²*.15)*E.atk`、防禦 `(3+lv*2.6)*E.def`。精英 ×2.6 血並有詞綴。
+- **出怪**：`managePacks()` 依玩家距離生成／回收 packs、herds、首領；死光後冷卻重生。
+- **裝備**：稀有度 0～4（普通～傳說），詞條隨稀有度增加，傳說有特殊效果；強化 +0～+15，+5 起會失敗、+10 以上失敗降階。
+- **家園**：`S.plots[i]={crop,t0}`（現實時間生長）、`S.pets=[{id,t,fed,love}]`（每 5 分鐘產出）、`S.chests[i]`＝開啟時間（10 分鐘重生）。F 鍵在農田／炊事台／獸欄旁開家園面板；G 鍵捕獵籠。
+- **按鍵**：WASD 移動、左鍵攻擊、空白／右鍵翻滾、QER 技能、1～4 腰包、F 互動、G 捕獲、I 背包、T 天賦、K 技能、O 幹員、M 地圖、J 委託、H 說明、Esc 關閉、Z/X 旋轉鏡頭。
 
-## 最近更新（Claude，2026-12-06）
-地圖放大（220×140）、三區環境美術重做、家園（農田、炊事台、獸欄）、野外狩獵物（G 鍵捕獵籠）、補給箱、更多裝備與敵人已推送。js/ 可以改了，動手前先 pull。
+## 目前狀態（2026-12-06，Claude）
+- 已完成並推送：3D 世界、四名幹員（阿米婭／陳／德克薩斯／斯卡蒂）、三區＋三首領（碎骨／梅菲斯特／霜星）、背包裝備強化、天賦、技能、藥品、委託主線、傳送點、家園、狩獵捕獲、補給箱。
+- 最新修正：卡頓。Spine 圖集原本是獨立畫布，每幀複製 16MB 到 3D，現已改成直接畫進 Three.js 渲染目標；陰影 1536、像素比上限 1.5。
+- 沒有人正在改任何檔案。要動手前告訴使用者要改哪些檔，避免與 Claude 衝突。
+- 可以接手的方向（建議）：更多幹員、更多首領與地城、裝備套裝、獸欄擴建（`S.penCap`）、音效與背景音樂、手把支援、效能（遠處敵人隱藏 Spine slot、降低 `managePacks` 每幀掃描）。
