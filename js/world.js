@@ -242,6 +242,12 @@ export function groundColor(w, x, y) {
   return [a[0] + (b[0] - a[0]) * f + j, a[1] + (b[1] - a[1]) * f + j, a[2] + (b[2] - a[2]) * f + j];
 }
 export const GROUND_DECOR = new Set(['grass', 'shrub', 'pebble', 'flower', 'debris', 'drift']);
+let grain = null;
+function grainTex() {
+  if (grain) return grain; grain = document.createElement('canvas'); grain.width = grain.height = CPX; const g = grain.getContext('2d'), im = g.createImageData(CPX, CPX);
+  for (let i = 0; i < im.data.length; i += 4) { const v = 128 + (Math.random() - .5) * 70; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); return grain;
+}
 export class Ground {
   constructor(w) {
     this.w = w; this.cache = new Map(); this.previews = new Map(); this.pending = new Map(); this.scheduled = false; this.cacheLimit = 48; this.waiters = []; this.decor = new Map();
@@ -340,6 +346,10 @@ export class Ground {
       else if (o.k === 'shrub') { g.strokeStyle = ['#9a8a5a','#a89664','#857a4e'][o.v * 3 | 0]; g.lineWidth = 1.5; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(px + i * 3, py); g.lineTo(px + i * 7, py - 9 - o.v * 7); g.stroke(); } }
       else drawObj(g, o, px, py, 0);
     }
+    // 細緻顆粒與大尺度明暗，減少色塊感
+    g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .55; g.drawImage(grainTex(), 0, 0); g.globalAlpha = 1;
+    g.globalCompositeOperation = 'multiply'; for (let i = 0; i < 3; i++) { const px = hash(cx, cy, 70 + i) * CPX, py = hash(cx, cy, 80 + i) * CPX, R = CPX * (.3 + hash(cx, cy, 90 + i) * .3), gr = g.createRadialGradient(px, py, 0, px, py, R); gr.addColorStop(0, 'rgba(150,150,150,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(px - R, py - R, R * 2, R * 2); }
+    g.restore();
     this.cache.set(key, c);
     if (this.cache.size > this.cacheLimit) this.cache.delete(this.cache.keys().next().value);
     return c;

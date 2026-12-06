@@ -4,7 +4,8 @@
 const mkRand = seed => { let s = Math.floor(seed * 2147483646) + 1; return () => (s = s * 16807 % 2147483647) / 2147483647; };
 const pick = (r, a) => a[Math.floor(r() * a.length)];
 
-function shadow(g, x, y, rx, ry = rx * .28) { g.fillStyle = '#0b101548'; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill(); }
+// 柔和接地影：中心深、外緣淡，偏右下（光源左上）
+function shadow(g, x, y, rx, ry = rx * .28) { g.save(); g.translate(x + rx * .08, y + ry * .15); g.scale(1, ry / rx); const gr = g.createRadialGradient(0, 0, rx * .2, 0, 0, rx * 1.05); gr.addColorStop(0, 'rgba(8,12,18,.42)'); gr.addColorStop(.7, 'rgba(8,12,18,.2)'); gr.addColorStop(1, 'rgba(8,12,18,0)'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, rx * 1.05, 0, 7); g.fill(); g.restore(); }
 function rect(g, c, x, y, w, h) { g.fillStyle = c; g.fillRect(x, y, w, h); }
 function poly(g, c, pts) { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); }
 function circ(g, c, x, y, r) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
@@ -294,12 +295,35 @@ const DRAW = {
   barrel(g, x, f) { shadow(g, x, f, 30); rect(g, '#6a4a2e', x - 24, f - 70, 48, 70); for (const yy of [f - 60, f - 14]) rect(g, '#2a2a2a', x - 25, yy, 50, 5); g.fillStyle = '#4a3420'; g.beginPath(); g.ellipse(x, f - 70, 24, 8, 0, 0, 7); g.fill(); },
 };
 
+// 統一後製：光源左上的明暗、底部環境光遮蔽、材質顆粒與深色描邊（只做一次並快取）
+function finish(c, g, w, h, foot, seed) {
+  const img = g.getImageData(0, 0, w, h), d = img.data, mask = new Uint8ClampedArray(w * h); let s = Math.floor(seed * 99991) + 7;
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    const a = d[i + 3]; if (a < 140) continue; mask[p] = 1;
+    s = s * 16807 % 2147483647; const n = (s / 2147483647 - .5) * 14;
+    d[i] = Math.max(0, Math.min(255, d[i] + n)); d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n)); d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+  }
+  g.putImageData(img, 0, 0);
+  g.save(); g.globalCompositeOperation = 'source-atop';
+  let gr = g.createLinearGradient(0, 0, 0, foot); gr.addColorStop(0, 'rgba(255,238,205,.12)'); gr.addColorStop(.65, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(8,12,22,.32)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,244,220,.09)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(8,14,30,.2)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.restore();
+  // 描邊：只描實體（不描半透明影子與光暈）
+  const sil = document.createElement('canvas'); sil.width = w; sil.height = h; const sg = sil.getContext('2d'), si = sg.createImageData(w, h);
+  for (let p = 0; p < mask.length; p++) if (mask[p]) { const i = p * 4; si.data[i] = 22; si.data[i + 1] = 26; si.data[i + 2] = 32; si.data[i + 3] = 210; }
+  sg.putImageData(si, 0, 0);
+  g.save(); g.globalCompositeOperation = 'destination-over';
+  for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [-1, -1], [1, 1], [-1, 1], [1, -1]]) g.drawImage(sil, dx, dy);
+  g.restore();
+}
+
 // 回傳 { canvas, foot, width, hgt }；未定義的種類回傳 null 交給舊繪法
 export function drawProp(o) {
   const fn = DRAW[o.k]; if (!fn) return null;
   const [w, h] = o.k === 'pagoda' && o.big ? [520, 640] : SIZE[o.k];
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
   const foot = h - 40; fn(g, w / 2, foot, o, mkRand((Math.floor(o.v * 3) + 1) / 7));
+  finish(c, g, w, h, foot, (Math.floor(o.v * 3) + 1) / 7);
   // 實際內容高度（估算用於遮擋淡化）
   return { canvas: c, foot, width: w, hgt: h - 60 };
 }

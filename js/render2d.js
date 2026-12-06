@@ -71,7 +71,8 @@ function label(text, x, y, color = '#dce7e8', size = 12) {
 function propArt(o) {
   const key = `${o.k}:${Math.floor(o.v * 3)}:${o.z}:${o.big ? 1 : 0}:${Math.round(o.hgt || 0)}:${o.collapsed ? 1 : 0}:${o.k === 'tower' ? Math.floor(o.hgt / 3.2) : 0}`;
   if (art.has(key)) return art.get(key);
-  const custom = drawProp(o); if (custom) { art.set(key, custom); return custom; }
+  if (R.buildBudget <= 0) return null; // 每幀最多新建兩張布景圖，避免進入新區域時一次卡住
+  const custom = drawProp(o); if (custom) { R.buildBudget--; art.set(key, custom); return custom; }
   const c = document.createElement('canvas'); c.width = o.k === 'tower' ? 640 : 420; c.height = o.k === 'tower' ? 1100 : 440; const g = c.getContext('2d');
   const x = c.width / 2, foot = c.height - 38, k = o.k, snow = o.z === 3;
   const box = (w, h, depth, color) => {
@@ -119,7 +120,8 @@ function prop(o) {
     queueObject(o); ctx.fillStyle = '#424c4966'; ctx.fillRect(-28, -12, 56, 18); ctx.restore(); return;
   }
   // 站在高物件背後時僅淡化遮住玩家的部分，腳底排序仍保留。
-  const a = originalArt.has(o.k) ? null : propArt(o), big = !!a?.hgt && a.hgt > 260;
+  const a = originalArt.has(o.k) ? null : propArt(o); if (!originalArt.has(o.k) && !a) { ctx.restore(); return; }
+  const big = !!a?.hgt && a.hgt > 260;
   const tall = o.k === 'tower' || big, halfWidth = o.k === 'tower' ? 240 : big ? Math.max(110, a.width / 2 - 30) : 100, coverDepth = o.k === 'tower' ? Math.min(830, (o.hgt || 8) * TILE) / SQUASH + 180 : big ? a.hgt / SQUASH : 210;
   const fade = o.y * TILE > G.P.y && Math.abs((o.x + .5) * TILE - G.P.x) < halfWidth && ((o.y + .5) * TILE - G.P.y) < coverDepth;
   if (fade && !['grass','flower','debris','drift','rubble','rock'].includes(o.k)) ctx.globalAlpha = .38;
@@ -173,6 +175,7 @@ function effects() {
 }
 
 R.render = () => {
+  R.buildBudget = 1;
   const started = performance.now(), P = G.P; if (!P) return;
   zoom += (R.cam.zoom - zoom) * .15;
   const targetX = P.x - vw / (2 * zoom) + (R.cam.followX || 0), targetY = P.y - vh * .57 / (SQUASH * zoom) + (R.cam.followY || 0);
