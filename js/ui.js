@@ -1,6 +1,6 @@
 // 介面：HUD、背包、裝備、天賦、技能、地圖、委託、營地 NPC
 import { G } from './game.js';
-import { OPS, OP_IDS, ZONES, RAR, MATS, CONSUM, AFFIX, LEGEND, TALENTS, SLOTS, ELITE_REQ, SKILL_LV, xpNeed, IC, ENEMIES } from './data.js';
+import { OPS, OP_IDS, ZONES, RAR, MATS, CONSUM, AFFIX, LEGEND, TREES, KEY_REQ, STAT_NAME, STAT_GLYPH, SLOTS, ELITE_REQ, SKILL_LV, xpNeed, IC, ENEMIES } from './data.js';
 import { iconOf as rawIcon, iconId } from './icons.js';
 import { WAYPOINTS, BOSSES, W, H, PLOTS } from './world.js';
 import { CROPS, FOODS, ANIMALS, SELL } from './data.js';
@@ -40,7 +40,17 @@ document.addEventListener('mouseover', e => {
 });
 document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) hideTip(); });
 
-// ───────── HUD ─────────
+// 右上角選單圖示（線條風，仿本家主介面）
+const MENU = [['bag', '背包', 'I'], ['talent', '天賦', 'T'], ['skill', '技能', 'K'], ['ops', '幹員', 'O'], ['map', '地圖', 'M'], ['quest', '委託', 'J'], ['help', '說明', 'H']];
+const MICON = {
+  bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M9 13h6"/>',
+  talent: '<circle cx="12" cy="19" r="2"/><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="10" r="2"/><path d="M12 17v-5M10.6 8.6 7.4 7.4M13.4 8.6l3.2-1.2"/>',
+  skill: '<path d="M13 2 5 14h6l-1 8 8-12h-6z"/>',
+  ops: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-7 8-7s7 2.5 8 7"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  quest: '<rect x="5" y="4" width="14" height="17" rx="1"/><path d="M9 4V2h6v2M8 10h8M8 14h8M8 18h5"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+};// ───────── HUD ─────────
 function buildHud() {
   $('#hud').innerHTML = `
   <div id="pframe"><img id="pava"><div class="pinfo"><div id="pname"></div>
@@ -49,7 +59,7 @@ function buildHud() {
   <div id="bossbar"><div class="bn"></div><div class="bar boss"><i></i><span></span></div></div>
   <div id="zonebanner"></div>
   <div id="topright"><canvas id="minimap" width="180" height="180"></canvas><div id="zname"></div><div id="gold"></div>
-    <div id="menu">${[['bag', '背包', 'I'], ['talent', '天賦', 'T'], ['skill', '技能', 'K'], ['ops', '幹員', 'O'], ['map', '地圖', 'M'], ['quest', '委託', 'J'], ['help', '說明', 'H']].map(([id, n, k]) => `<button data-open="${id}" title="${n}（${k}）">${n}<small>${k}</small></button>`).join('')}</div></div>
+  </div><div id="menu">${MENU.map(([id, n, k]) => `<button data-open="${id}" title="${n}（${k}）"><svg viewBox="0 0 24 24">${MICON[id]}</svg><span>${n}</span><kbd>${k}</kbd></button>`).join('')}</div>
   <div id="tracker"></div>
   <div id="log"></div>
   <div id="actionbar"><div id="skills"></div><div class="slot dodge" data-tip="翻滾閃避：短暫無敵（空白鍵或右鍵）"><b>⟳</b><em>SPACE</em><div class="cd"></div></div><div id="belt"></div></div>
@@ -168,11 +178,25 @@ function shopSide() {
   return `<div class="detail shop"><h4>今日貨架<small>　每 5 分鐘或升級時更新</small></h4><div class="shopgrid">${UI.shopItems.map(it => `<div class="sitem r${it.rar}" data-buy="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}"><span style="color:${RAR[it.rar].c}">${esc(it.name)}</span><b>${fmt(it.price)}</b></div>`).join('')}</div>
    <div class="gacha"><img src="${IC('DIAMOND_SHD')}"><div>高級裝備箱<small>必出史詩以上，5% 傳說</small></div><button data-act="gacha">合成玉 ×10（持有 ${S.stack.DIAMOND_SHD || 0}）</button></div></div>`;
 }
-function talentPanel(head) {
-  const pts = G.talentPoints();
-  return head('天賦', `可用點數 <b style="color:#ffd35a">${pts}</b>　每升 1 級得 1 點，精英化各得 3 點`) + `<div class="talents">${TALENTS.map(tr => { const spent = tr.nodes.reduce((a, n) => a + G.talentRank(n.id), 0); return `<div class="tree" style="--tc:${tr.c}"><h3>${tr.name}<small>已投入 ${spent}</small></h3>${tr.nodes.map(n => { const r = G.talentRank(n.id), lock = (n.req || 0) > spent; return `<div class="tnode ${lock ? 'lock' : ''} ${r ? 'on' : ''} ${r >= n.max ? 'max' : ''}" data-tal="${n.id}"><div class="tn">${n.n}<b>${r}/${n.max}</b></div><div class="td">${n.t}${lock ? `<br><i>需在此系投入 ${n.req} 點</i>` : ''}</div></div>`; }).join('')}</div>`; }).join('')}</div><div class="p-foot"><button data-act="talreset" class="warn">重置天賦（${G.S.lv * 50} 龍門幣）</button></div>`;
+// 天賦樹（每位幹員獨立；仿本家深色介面＋菱形節點）
+const tStat = (s, r = 1) => Object.entries(s).map(([k, v]) => { const [n, u] = STAT_NAME[k] || [k, '']; return k === 'undying' ? n : `${n} +${Math.round(v * r * 10) / 10}${u}`; }).join('、');
+const TX = x => 36 + x * 94, TY = y => 455 - y * 78;
+function talentDetail(id) {
+  const tr = TREES[G.S.op], n = tr.nodes.find(x => x.id === id);
+  if (!n) return `<div class="hint">把滑鼠移到節點上查看效果，點擊節點投入 1 點。從底部「入職」開始，一路往上解鎖分岔；每條分支頂端的<b style="color:var(--y)">核心天賦</b>需在該分支投入 ${KEY_REQ} 點。</div>`;
+  const r = G.talentRank(n.id), st = G.talentState(n);
+  const why = { lock: '需要先點亮相連的前一個節點', keylock: `核心天賦：需在「${tr.branches[n.br]?.n}」分支投入 ${KEY_REQ} 點（目前 ${G.branchSpent(n.br)}）`, max: '已點滿' }[st] || (G.talentPoints() > 0 ? '點擊投入 1 點' : '天賦點不足（升級或精英化獲得）');
+  return `<div class="td-n" style="color:${n.c}">${n.key ? '★ ' : ''}${n.n}<small>${n.br >= 0 ? tr.branches[n.br].n : '基礎'}　等級 ${r}/${n.max}</small></div><div>每級：${tStat(n.s)}</div>${r ? `<div>目前：<b>${tStat(n.s, r)}</b></div>` : ''}<div class="td-w">${why}</div>`;
 }
-function skillPanel(head, atKalts) {
+function talentPanel(head) {
+  const S = G.S, op = OPS[S.op], tr = TREES[S.op], pts = G.talentPoints();
+  const lines = tr.nodes.flatMap(n => n.par.map(p => { const q = tr.nodes.find(x => x.id === p); const lit = G.talentRank(n.id) > 0; return `<line x1="${TX(q.x)}" y1="${TY(q.y)}" x2="${TX(n.x)}" y2="${TY(n.y)}" class="${lit ? 'lit' : G.talentRank(q.id) ? 'open' : ''}" style="--c:${n.c}"/>`; })).join('');
+  const nodes = tr.nodes.map(n => { const r = G.talentRank(n.id), st = G.talentState(n); return `<div class="tn2 ${st}${n.key ? ' key' : ''}${n.id === 'root' ? ' root' : ''}" data-tal="${n.id}" style="left:${TX(n.x)}px;top:${TY(n.y)}px;--c:${n.c}"><i>${n.key ? '★' : n.id === 'root' ? '◆' : STAT_GLYPH[Object.keys(n.s)[0]] || '・'}</i><b>${r}/${n.max}</b><span>${n.n}</span></div>`; }).join('');
+  const brs = tr.branches.map((b, i) => `<div class="tbr" style="--c:${b.c};left:${TX(1.5 + i * 3)}px"><b>${b.n}</b><small>已投入 ${G.branchSpent(i)}</small></div>`).join('');
+  return head('天賦', `${op.name}專屬天賦樹　每升 1 級 +1 點、每次精英化 +3 點；每位幹員各自計算`) +
+    `<div class="twrap"><div class="tside"><img src="${IC(S.op)}"><div class="tsn">${op.name}<small>${op.cls}　Lv${S.lv}　精英 ${S.elite}</small></div><div class="tpts"><small>可用天賦點</small><b>${pts}</b><small>共 ${G.talentTotal()} 點</small></div><div id="tdetail">${talentDetail(UI.talHover)}</div><button data-act="talreset" class="warn">重置此幹員天賦（${S.lv * 50} 龍門幣）</button></div>
+    <div class="ttree"><svg width="880" height="500">${lines}</svg>${brs}${nodes}</div></div>`;
+}function skillPanel(head, atKalts) {
   const S = G.S, op = OPS[S.op], req = ELITE_REQ[S.elite];
   const elite = req ? `<div class="elitebox"><h3>精英化 ${S.elite} → ${S.elite + 1}</h3><div>需要等級 ${req.lv}（目前 ${S.lv}）</div><div class="cost"><span class="mat ${S.gold >= req.gold ? '' : 'no'}"><img src="${IC('GOLD')}">${fmt(req.gold)}</span>${Object.entries(req.mats).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${IC(k)}">${MATS[k].name} ${S.stack[k] || 0}/${v}</span>`).join('')}</div><div class="hint">效果：大幅提升屬性、解鎖第 ${S.elite + 2} 個技能、等級上限提升、獲得 3 天賦點。全幹員共用。</div>${atKalts ? '<button data-act="promote" class="big">進行精英化</button>' : '<div class="hint">請到營地找凱爾希進行精英化。</div>'}</div>` : '<div class="elitebox"><h3>已完成精英化 2</h3></div>';
   return head(atKalts ? '凱爾希 · 精英化與技能' : '技能', atKalts ? '「每一份力量，都要用在該用的地方。」' : '技能升級需要技巧概要；Lv4 以上需精英化 1') + `<div class="skillwrap"><div class="sklist">${op.skills.map((sk, i) => { const l = G.skillLevel(i), un = G.skillUnlocked(i), c = SKILL_LV(l); return `<div class="skrow ${un ? '' : 'locked'}"><img src="${IC(sk.id)}"><div class="sk-i"><div class="sk-n">${'QER'[i]}　${sk.name}<b>Lv ${l}</b></div><div class="sk-d">${sk.text}　<span>技力 ${G.skillCost(i)}</span></div>${un ? '' : `<div class="warnt">需要精英化 ${i}</div>`}</div>${l < 7 && c ? `<div class="sk-up"><div class="cost">${Object.entries(c).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${IC(k)}">${S.stack[k] || 0}/${v}</span>`).join('')}</div><button data-act="skup" data-i="${i}">升級</button></div>` : '<div class="sk-up"><b>已滿級</b></div>'}</div>`; }).join('')}</div>${elite}</div>`;
@@ -235,6 +259,7 @@ function homePanel(head) {
   }
   return head('家園', '營地西南方的小小家園') + tabs + body;
 }
+modal.addEventListener('mouseover', e => { const t = e.target.closest('[data-tal]'); if (!t || UI.talHover === t.dataset.tal) return; UI.talHover = t.dataset.tal; const d = document.getElementById('tdetail'); if (d) d.innerHTML = talentDetail(UI.talHover); });
 // ───────── 面板點擊 ─────────
 modal.addEventListener('contextmenu', e => {
   e.preventDefault(); const c = e.target.closest('[data-item]');
@@ -251,7 +276,7 @@ modal.addEventListener('click', e => {
   if (d.item) { sel = sel === +d.item ? null : +d.item; return rerender(); }
   if (d.eq) { const it = S.equip[d.eq]; if (it) { sel = it.uid; rerender(); } return; }
   if (d.stack) { const c = CONSUM[d.stack]; if (c?.xp) { G.usePotion(d.stack); return rerender(); } if (c) { UI.stackSel = d.stack; G.msg(`按 1–4 把「${c.name}」放進腰包`, '#7fd4ff'); } return; }
-  if (d.tal) { const tr = TALENTS.find(x => x.nodes.some(n => n.id === d.tal)), n = tr.nodes.find(n => n.id === d.tal), spent = tr.nodes.reduce((a, n) => a + G.talentRank(n.id), 0); if (G.talentPoints() > 0 && G.talentRank(n.id) < n.max && (n.req || 0) <= spent) { S.talents[n.id] = G.talentRank(n.id) + 1; G.refreshStats(); G.sfx('equip'); } return rerender(); }
+  if (d.tal) { UI.talHover = d.tal; const r = G.learnTalent(d.tal); if (r === 'ok') G.sfx('equip'); else if (r === 'pts') G.msg('天賦點不足', '#ff6a55'); return rerender(); }
   if (d.op) { G.switchOp(d.op).then(rerender); return; }
   if (d.tp) { G.teleport(d.tp); return UI.close(); }
   if (d.buy) { const it = UI.shopItems.find(x => x.uid === +d.buy); if (it && S.gold >= it.price && S.bag.length < G.BAG_MAX) { S.gold -= it.price; delete it.price; S.bag.push(it); UI.shopItems = UI.shopItems.filter(x => x !== it); G.sfx('loot'); } else G.msg('龍門幣不足或背包已滿', '#ff6a55'); return rerender(); }
@@ -279,7 +304,7 @@ modal.addEventListener('click', e => {
     case 'enh': if (it) { const r = G.enhance(it); const msg = { ok: ['強化成功！', '#6dff8f'], fail: ['強化失敗……', '#ff9b3d'], down: ['強化失敗，降了一階！', '#ff5a5a'], poor: ['素材或龍門幣不足', '#ff6a55'], max: ['已達上限', '#ccc'] }[r]; G.sfx(r === 'ok' ? 'level' : 'hurt'); rerender(); const fr = $('#forgeRes'); if (fr) { fr.textContent = msg[0]; fr.style.color = msg[1]; fr.className = 'flash'; } return; } break;
     case 'reroll': if (it) { if (!G.reroll(it, +d.i)) G.msg('需要模組數據塊', '#ff6a55'); } break;
     case 'gacha': if ((S.stack.DIAMOND_SHD || 0) >= 10 && S.bag.length < G.BAG_MAX) { S.stack.DIAMOND_SHD -= 10; const x = G.makeItem(S.lv + 2, Math.random() < .05 ? 4 : 3); S.bag.push(x); sel = x.uid; G.msg(`開出 ${RAR[x.rar].name}：${x.name}`, RAR[x.rar].c); G.sfx('level'); } else G.msg('合成玉不足或背包已滿', '#ff6a55'); break;
-    case 'talreset': if (S.gold >= S.lv * 50) { S.gold -= S.lv * 50; S.talents = {}; G.refreshStats(); } break;
+    case 'talreset': if (S.gold >= S.lv * 50) { S.gold -= S.lv * 50; S.talents[S.op] = {}; G.refreshStats(); } else G.msg('龍門幣不足', '#ff6a55'); break;
     case 'promote': { const r = G.promote(); if (r === 'lv') G.msg('等級不足', '#ff6a55'); else if (r === 'poor') G.msg('素材或龍門幣不足', '#ff6a55'); break; }
     case 'skup': { const r = G.skillUp(+d.i); if (r === 'poor') G.msg('技巧概要不足', '#ff6a55'); else if (r === 'elite') G.msg('技能 Lv4 以上需要精英化 1', '#ff6a55'); else if (r === 'ok') { G.sfx('level'); buildSkillsSoon(); } break; }
     case 'claim': { const b = S.bounties[+d.i]; if (b && b.have >= b.n) { S.gold += b.gold; G.gainXp(b.xp); if (Math.random() < .5) G.addItem(G.makeItem(Math.max(1, S.lv), 2 + (Math.random() < .2 ? 1 : 0))); S.bounties.splice(+d.i, 1); G.sfx('level'); G.msg(`委託獎勵：${b.gold} 龍門幣、${b.xp} 經驗`, '#ffd35a'); if (S.bounties.length < 3) { const old = S.bounties; G.newBounties(); S.bounties = [...old, ...S.bounties].slice(0, 3); } } break; }

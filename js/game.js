@@ -1,5 +1,5 @@
 // 核心：存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈
-import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TALENTS, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS } from './data.js';
+import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TREES, KEY_REQ, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS } from './data.js';
 import { genWorld, solid, CAMP, BOSSES, WAYPOINTS, W, H, zoneIndexAt, PLOTS, KITCHEN, PEN, HOME } from './world.js';
 import { R } from './render3d.js';
 import { SpineAtlas } from './spine.js';
@@ -20,8 +20,14 @@ G.save = () => { if (!G.S) return; G.S.pos = { x: G.P.x, y: G.P.y }; localStorag
 G.reset = () => { localStorage.removeItem(SAVE_KEY); location.reload(); };
 
 // ───────── 屬性 ─────────
-G.talentRank = id => G.S.talents[id] || 0;
-G.talentPoints = () => G.S.lv - 1 + G.S.elite * 3 - Object.values(G.S.talents).reduce((a, b) => a + b, 0);
+// 天賦：每位幹員各自一棵樹，S.talents[幹員id] = { 節點id: 等級 }
+G.tal = (op = G.S.op) => { if (!G.S.talents || typeof Object.values(G.S.talents)[0] === 'number') G.S.talents = {}; return G.S.talents[op] ||= {}; };
+G.talentRank = (id, op) => G.tal(op)[id] || 0;
+G.talentTotal = () => G.S.lv - 1 + G.S.elite * 3;
+G.talentPoints = (op) => G.talentTotal() - Object.values(G.tal(op)).reduce((a, b) => a + b, 0);
+G.branchSpent = (b, op = G.S.op) => TREES[op].nodes.filter(n => n.br === b).reduce((a, n) => a + G.talentRank(n.id, op), 0);
+G.talentState = (n, op = G.S.op) => { const r = G.talentRank(n.id, op); if (r >= n.max) return 'max'; const open = !n.par.length || n.par.some(p => G.talentRank(p, op) > 0); if (!open) return 'lock'; if (n.key && G.branchSpent(n.br, op) < KEY_REQ) return 'keylock'; return r ? 'on' : 'open'; };
+G.learnTalent = id => { const n = TREES[G.S.op].nodes.find(x => x.id === id); if (!n) return 'none'; const st = G.talentState(n); if (st === 'max' || st === 'lock' || st === 'keylock') return st; if (G.talentPoints() <= 0) return 'pts'; G.tal()[id] = G.talentRank(id) + 1; G.refreshStats(); return 'ok'; };
 G.stats = () => {
   const S = G.S, op = OPS[S.op], m = op.mod, lv = S.lv, e = S.elite;
   const a = { atk: 0, atkp: 0, hp: 0, hpp: 0, def: 0, defp: 0, res: 0, crit: 0, critDmg: 0, aspd: 0, move: 0, sp: 0, leech: 0, elite: 0, gold: 0, mf: 0, regen: 0, regenp: 0, exec: 0, skill: 0, undying: 0, dodge: 0, potion: 0 };
@@ -33,7 +39,7 @@ G.stats = () => {
     for (const [k, v] of it.aff) a[k] = (a[k] || 0) + v;
     if (it.leg) leg.add(it.leg);
   }
-  for (const tr of TALENTS) for (const n of tr.nodes) { const r = G.talentRank(n.id); if (r) for (const [k, v] of Object.entries(n.s)) a[k] = (a[k] || 0) + v * r; }
+  for (const n of TREES[S.op].nodes) { const r = G.talentRank(n.id); if (r) for (const [k, v] of Object.entries(n.s)) a[k] = (a[k] || 0) + v * r; }
   let atkB = 0, aspdB = 0, defB = 0, resB = 0, moveB = 0;
   for (const b of G.buffs) { atkB += b.atk || 0; aspdB += b.aspd || 0; defB += b.def || 0; resB += b.res || 0; moveB += b.move || 0; for (const k of ['hpp', 'crit', 'critDmg', 'mf', 'gold', 'sp', 'regen']) a[k] += b[k] || 0; }
   if (leg.has('echo') && G.P?.echoUntil > G.t) aspdB += .5;

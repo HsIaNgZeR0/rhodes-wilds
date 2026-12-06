@@ -152,31 +152,42 @@ export const LEGEND = [
   { id: 'thorn', t: '受擊時反彈 60% 防禦力的真實傷害' },
 ];
 
-// ───────── 天賦 ─────────
-export const TALENTS = [
-  { id: 'off', name: '攻勢', c: '#ff6a55', nodes: [
-    { id: 'o1', n: '鋒刃', max: 5, t: '攻擊力 +3%', s: { atkp: 3 } },
-    { id: 'o2', n: '精準', max: 5, t: '暴擊率 +2%', s: { crit: 2 }, req: 2 },
-    { id: 'o3', n: '致命', max: 3, t: '暴擊傷害 +12%', s: { critDmg: 12 }, req: 5 },
-    { id: 'o4', n: '狂熱', max: 3, t: '攻擊速度 +6', s: { aspd: 6 }, req: 8 },
-    { id: 'o5', n: '處決', max: 2, t: '對生命低於 30% 的敵人傷害 +15%', s: { exec: 15 }, req: 11 },
-    { id: 'o6', n: '技力爆發', max: 1, t: '技能傷害 +25%', s: { skill: 25 }, req: 14 }] },
-  { id: 'def', name: '守護', c: '#5aa8ff', nodes: [
-    { id: 'd1', n: '堅韌', max: 5, t: '生命上限 +5%', s: { hpp: 5 } },
-    { id: 'd2', n: '鐵壁', max: 5, t: '防禦力 +6%', s: { defp: 6 }, req: 2 },
-    { id: 'd3', n: '源石抗性', max: 3, t: '法術抗性 +4', s: { res: 4 }, req: 5 },
-    { id: 'd4', n: '再生', max: 3, t: '每秒回復 0.4% 生命', s: { regenp: .4 }, req: 8 },
-    { id: 'd5', n: '血契', max: 2, t: '生命竊取 +1.5%', s: { leech: 1.5 }, req: 11 },
-    { id: 'd6', n: '不屈', max: 1, t: '受到致命傷時保留 1 點生命並無敵 2 秒（90 秒冷卻）', s: { undying: 1 }, req: 14 }] },
-  { id: 'tac', name: '戰術', c: '#5fe08a', nodes: [
-    { id: 't1', n: '迅捷', max: 3, t: '移動速度 +4%', s: { move: 4 } },
-    { id: 't2', n: '冷靜', max: 5, t: '技力回復 +8%', s: { sp: 8 }, req: 2 },
-    { id: 't3', n: '拾荒', max: 3, t: '龍門幣掉落 +12%', s: { gold: 12 }, req: 5 },
-    { id: 't4', n: '尋寶', max: 5, t: '稀有掉落率 +8%', s: { mf: 8 }, req: 5 },
-    { id: 't5', n: '翻滾專精', max: 3, t: '閃避冷卻 -12%', s: { dodge: 12 }, req: 8 },
-    { id: 't6', n: '戰地醫療', max: 2, t: '藥品效果 +20%、冷卻 -15%', s: { potion: 20 }, req: 11 }] },
-];
-
+// ───────── 天賦樹（每位幹員獨立） ─────────
+// 點數：每升 1 級 +1、每次精英化 +3（Lv60 精二共 65 點）；整棵樹共 70 點，無法全點滿，需要取捨。
+// 版型：底部根節點 →三條分支，每支 7 節點：b1 → 分岔 b2／b3 → b4／b5 → 匯合 b6 → 頂端核心天賦 b7（該分支投入 12 點才能點）
+const TMAX = [3, 5, 5, 3, 3, 3, 1];
+const TPOS = [[0, 1, []], [-1, 2, [0]], [1, 2, [0]], [-1, 3, [1]], [1, 3, [2]], [0, 4, [3, 4]], [0, 4.75, [5]]];
+const TDEF = {
+  char_002_amiya: [
+    ['源石技藝', '#c47bff', [['源石共鳴', { atkp: 3 }], ['精神集中', { sp: 6 }], ['術式增幅', { critDmg: 8 }], ['黑冠', { skill: 6 }], ['情緒感知', { crit: 2 }], ['法術洪流', { atkp: 3, skill: 4 }], ['奇美拉之心', { skill: 20, atkp: 10 }]]],
+    ['羅德島領袖', '#7fd4ff', [['指揮', { sp: 5 }], ['戰地醫療', { potion: 10 }], ['尋寶', { mf: 6 }], ['號召', { gold: 10 }], ['速攻', { aspd: 4 }], ['戰略眼光', { mf: 5, gold: 8 }], ['我們的未來', { sp: 25, potion: 25 }]]],
+    ['心之壁', '#5fe08a', [['堅韌', { hpp: 4 }], ['法術屏障', { res: 3 }], ['靈巧', { dodge: 6 }], ['再生', { regenp: .3 }], ['迅捷', { move: 3 }], ['守護意志', { hpp: 4, res: 2 }], ['不屈', { undying: 1, hpp: 10 }]]],
+  ],
+  char_010_chen: [
+    ['赤霄劍術', '#ff6a55', [['劍勢', { atkp: 3 }], ['斬擊', { critDmg: 10 }], ['疾風', { aspd: 4 }], ['斬首', { exec: 8 }], ['連斬', { crit: 2 }], ['劍意', { atkp: 3, crit: 1 }], ['赤霄·絕影', { skill: 25, critDmg: 30 }]]],
+    ['近衛局', '#5aa8ff', [['警官體魄', { hpp: 4 }], ['防暴', { defp: 5 }], ['鐵律', { res: 3 }], ['戰意', { leech: 1 }], ['恢復', { regenp: .3 }], ['近衛局之盾', { defp: 4, hpp: 3 }], ['不屈', { undying: 1, defp: 10 }]]],
+    ['拔刀', '#ffd35a', [['拔刀術', { aspd: 4 }], ['身法', { move: 3 }], ['鞘疾', { dodge: 6 }], ['技力循環', { sp: 6 }], ['精英剋星', { elite: 6 }], ['戰術步法', { move: 2, dodge: 5 }], ['龍門之劍', { elite: 25, sp: 15 }]]],
+  ],
+  char_102_texas: [
+    ['劍雨', '#ff6a55', [['雙刃', { atkp: 3 }], ['劍雨', { skill: 6 }], ['迅刃', { aspd: 5 }], ['致命', { critDmg: 8 }], ['精準', { crit: 2 }], ['劍舞', { aspd: 3, atkp: 2 }], ['天狼', { skill: 20, aspd: 15 }]]],
+    ['企鵝物流', '#ffd35a', [['送貨上門', { gold: 10 }], ['尋寶', { mf: 6 }], ['快遞', { move: 3 }], ['備用藥品', { potion: 10 }], ['回收', { sp: 5 }], ['老主顧', { gold: 8, mf: 5 }], ['物流王牌', { mf: 30, gold: 30 }]]],
+    ['狼之魂', '#5aa8ff', [['野性', { hpp: 4 }], ['閃身', { dodge: 6 }], ['皮毛', { res: 3 }], ['狼血', { leech: 1 }], ['護甲', { defp: 5 }], ['孤狼', { hpp: 3, dodge: 4 }], ['不屈', { undying: 1, move: 8 }]]],
+  ],
+  char_263_skadi: [
+    ['深海獵人', '#ff6a55', [['巨劍', { atkp: 3 }], ['重擊', { critDmg: 10 }], ['處刑', { exec: 8 }], ['獵殺', { elite: 6 }], ['蠻力', { atkp: 2, crit: 1 }], ['狂潮', { skill: 6 }], ['浪濤之下', { atkp: 12, critDmg: 30 }]]],
+    ['潮汐', '#4fd1ff', [['潮音', { sp: 6 }], ['迴響', { skill: 5 }], ['歌聲', { crit: 2 }], ['漩渦', { aspd: 4 }], ['漲潮', { sp: 4, skill: 3 }], ['深淵', { res: 3 }], ['潮汐湧動', { skill: 25, sp: 20 }]]],
+    ['阿戈爾之血', '#5fe08a', [['獵人體魄', { hpp: 5 }], ['自癒', { regenp: .3 }], ['汲取', { leech: 1 }], ['硬殼', { defp: 5 }], ['深海適應', { res: 3 }], ['不死性', { hpp: 4, regenp: .2 }], ['不屈', { undying: 1, hpp: 12 }]]],
+  ],
+};
+export const KEY_REQ = 12;
+export const TREES = {};
+for (const [op, brs] of Object.entries(TDEF)) {
+  const nodes = [{ id: 'root', n: '入職', s: { hpp: 3, atkp: 3 }, max: 1, x: 4.5, y: 0, par: [], br: -1, c: '#e8eef4' }];
+  brs.forEach(([bn, c, list], b) => list.forEach(([n, s], i) => { const [dx, y, par] = TPOS[i]; nodes.push({ id: `b${b}_${i}`, n, s, max: TMAX[i], x: 1.5 + b * 3 + dx, y, par: i ? par.map(p => `b${b}_${p}`) : ['root'], br: b, c, key: i === 6 }); }));
+  TREES[op] = { branches: brs.map(([n, c]) => ({ n, c })), nodes };
+}
+export const STAT_NAME = { atkp: ['攻擊力', '%'], crit: ['暴擊率', '%'], critDmg: ['暴擊傷害', '%'], aspd: ['攻擊速度', ''], skill: ['技能傷害', '%'], sp: ['技力回復', '%'], exec: ['對殘血敵人傷害', '%'], elite: ['對精英／首領傷害', '%'], hpp: ['生命上限', '%'], defp: ['防禦力', '%'], res: ['法術抗性', ''], regenp: ['每秒回復生命', '%'], leech: ['生命竊取', '%'], move: ['移動速度', '%'], dodge: ['閃避冷卻縮短', '%'], potion: ['藥品效果', '%'], mf: ['稀有掉落', '%'], gold: ['龍門幣掉落', '%'], undying: ['致命傷時保留 1 生命並無敵 2 秒（90 秒冷卻）', ''] };
+export const STAT_GLYPH = { atkp: '攻', crit: '暴', critDmg: '爆', aspd: '速', skill: '技', sp: '充', exec: '斬', elite: '獵', hpp: '命', defp: '防', res: '抗', regenp: '癒', leech: '吸', move: '移', dodge: '閃', potion: '藥', mf: '寶', gold: '幣', undying: '魂' };
 export const xpNeed = lv => Math.floor(80 * Math.pow(lv, 1.55) + 40);
 export const MAX_LV = 60;
 
