@@ -266,12 +266,14 @@ function boardFor(slot) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * d, v0 + uv.getY(i) * d);
   const m = new THREE.Mesh(geo, R.spriteMat); m.renderOrder = 2; scene.add(m); return m;
 }
-const boards = new Map();
+const boards = new Map(), frus = new THREE.Frustum(), cullS = new THREE.Sphere(new THREE.Vector3(), 2.6), projM = new THREE.Matrix4();
 function syncBoard(key, slot, x, y, z, visible, alpha = 1) {
   let b = boards.get(key);
   if (!slot) { if (b) { scene.remove(b.m); b.m.geometry.dispose(); boards.delete(key); } return; }
   if (!b || b.slot !== slot) { if (b) { scene.remove(b.m); b.m.geometry.dispose(); } b = { slot, m: boardFor(slot) }; boards.set(key, b); }
-  b.m.position.set(x, y, z); b.m.quaternion.copy(camera.quaternion); b.m.visible = visible;
+  // 畫面外或太遠的角色不畫 Spine（省下大部分圖集繪製）
+  cullS.center.set(x, y + 1.2, z); const on = visible && (x - cam.tx) ** 2 + (z - cam.tz) ** 2 < 2500 && frus.intersectsSphere(cullS); slot.cull = !on;
+  b.m.position.set(x, y, z); b.m.quaternion.copy(camera.quaternion); b.m.visible = on;
   b.m.material = alpha < .98 ? R.spriteMatT : R.spriteMat; b.seen = frame;
 }
 const shadows = new Map();
@@ -329,6 +331,7 @@ R.render = () => {
   camera.position.set(cam.tx + dirV.x * dd + sx, lookY + dirV.y * dd - .4 * dd / cam.dist + sy, cam.tz + dirV.z * dd);
   { const gy = R.h(camera.position.x / U, camera.position.z / U) + .6; if (camera.position.y < gy) camera.position.y = gy; }
   camera.lookAt(cam.tx, lookY, cam.tz);
+  camera.updateMatrixWorld(); frus.setFromProjectionMatrix(projM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   sun.position.set(cam.tx - 14, cam.th + 30, cam.tz - 8); sun.target.position.set(cam.tx, cam.th, cam.tz);
   // 區域氛圍
   const z = G.zone, fogC = [0xa8b8a0, 0xa9b59a, 0x6e6560, 0xc8d6e2][z], fogN = [30, 30, 20, 18][z], fogF = [70, 70, 52, 50][z];

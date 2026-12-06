@@ -80,7 +80,7 @@ export class SpineAtlas {
     gl.enable(gl.SCISSOR_TEST);
     for (const s of this.slots) {
       s.st.update(dt);
-      if (!s.visible) continue;
+      if (!s.visible || s.cull) continue;
       const x0 = (s.idx % COLS) * CELL, y0 = Math.floor(s.idx / COLS) * CELL;
       gl.scissor(x0, y0, CELL, CELL);
       s.st.apply(s.sk);
