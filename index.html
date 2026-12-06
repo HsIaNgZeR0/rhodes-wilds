@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>羅德島：荒原行者</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261206-1">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="game"></canvas>
+<div id="hud"></div>
+<div id="modal"></div>
+<div id="tooltip"></div>
+<div id="loading"><div class="logo"><div class="dia"></div><h1>羅德島：荒原行者</h1><p>RHODES ISLAND · WILDLANDS</p></div><div class="lbar"><i></i></div><small id="ltext">正在部署……</small>
+  <button id="start" style="display:none">開始作戰</button></div>
+<script src="vendor/spine-webgl-3.8.js"></script>
+<script type="importmap">{"imports":{
+  "./js/game.js":"./js/game.js?v=20261206-1","./js/ui.js":"./js/ui.js?v=20261206-1","./js/data.js":"./js/data.js?v=20261206-1",
+  "./js/world.js":"./js/world.js?v=20261206-1","./js/spine.js":"./js/spine.js?v=20261206-1","./js/icons.js":"./js/icons.js?v=20261206-1","./js/render3d.js":"./js/render3d.js?v=20261206-1"}}</script>
+<script type="module">
+  import { G } from './js/game.js';
+  import './js/ui.js';
+  const lt = document.getElementById('ltext'), bar = document.querySelector('#loading .lbar i');
+  bar.style.width = '40%';
+  G.init().then(() => {
+    bar.style.width = '100%'; lt.textContent = '部署完成';
+    const b = document.getElementById('start'); b.style.display = 'block';
+    b.onclick = () => { document.getElementById('loading').classList.add('out'); if (!G.S.intro) G.ui.open('help'); };
+  }).catch(e => { lt.textContent = '載入失敗：' + e.message; console.error(e); });
+</script>
+</body>
+</html>

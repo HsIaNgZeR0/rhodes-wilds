@@ -1,0 +1,172 @@
+// 遊戲資料：幹員、技能、敵人、區域、道具、詞條、天賦
+export const TILE = 64;
+export const IC = n => `assets/icon/${n}.png`;
+
+// ───────── 幹員（技能名稱與圖示取自官方 skill_table） ─────────
+export const OPS = {
+  char_002_amiya: { name: '阿米婭', cls: '術師', type: 'arts', range: 340, interval: .85, proj: { speed: 720, color: '#7fd4ff', r: 9 },
+    mod: { atk: 1.0, hp: .9, def: .8, res: 15 }, desc: '遠程法術攻擊，造成法術傷害（無視防禦，受法抗減免）。',
+    skills: [
+      { id: 'sk_skcom_magic_rage', name: '戰術詠唱·γ型', sp: 30, dur: 12, kind: 'buff', aspd: .9, text: '12 秒內攻擊速度大幅提升' },
+      { id: 'sk_skchr_amiya_2', name: '精神爆發', sp: 45, dur: 8, kind: 'burst', text: '8 秒內每次攻擊改為 5 連發，隨機射向範圍內敵人' },
+      { id: 'sk_skchr_amiya_3', name: '奇美拉', sp: 60, dur: 10, kind: 'chimera', atk: 1.6, text: '10 秒內攻擊力 +160%、攻擊範圍擴大、造成真實傷害' }] },
+  char_010_chen: { name: '陳', cls: '近衛', type: 'phys', range: 120, arc: 1.9, interval: .62,
+    mod: { atk: 1.05, hp: 1.1, def: 1.1, res: 5 }, desc: '近戰揮砍，可同時攻擊前方多名敵人。',
+    skills: [
+      { id: 'sk_skchr_chen_1', name: '鞘擊', sp: 8, kind: 'dash', mult: 2.6, stun: 1.6, text: '向前突進，以刀鞘造成 260% 物理傷害並暈眩' },
+      { id: 'sk_skchr_chen_2', name: '赤霄·拔刀', sp: 22, kind: 'cone', mult: 3.4, hits: 2, text: '對前方大範圍造成兩段 340% 傷害（物理＋法術）' },
+      { id: 'sk_skchr_chen_3', name: '赤霄·絕影', sp: 40, kind: 'flurry', mult: 1.4, hits: 10, text: '對周圍最近的敵人發動 10 次連續斬擊' }] },
+  char_102_texas: { name: '德克薩斯', cls: '先鋒', type: 'phys', range: 105, arc: 1.5, interval: .48,
+    mod: { atk: .9, hp: 1.0, def: 1.0, res: 0, move: 1.1 }, desc: '出手極快的近戰，擅長聚怪後用劍雨清場。',
+    skills: [
+      { id: 'sk_skcom_charge_cost', name: '衝鋒號令·γ型', sp: 20, dur: 6, kind: 'charge', text: '立即回復 25 技力，6 秒內移動速度 +40%' },
+      { id: 'sk_skchr_texas_2', name: '劍雨', sp: 32, kind: 'rain', mult: 2.2, stun: 2, text: '對周圍所有敵人造成兩次 220% 法術傷害並暈眩' }] },
+  char_263_skadi: { name: '斯卡蒂', cls: '近衛', type: 'phys', range: 135, arc: 1.3, interval: 1.15, heavy: true,
+    mod: { atk: 1.45, hp: 1.15, def: .9, res: 0 }, desc: '慢而沉重的大劍，單擊傷害極高。',
+    skills: [
+      { id: 'sk_skcom_quickattack', name: '迅捷打擊·γ型', sp: 25, dur: 15, kind: 'buff', atk: .45, aspd: .45, text: '15 秒內攻擊力 +45%、攻擊速度提升' },
+      { id: 'sk_skchr_skadi_2', name: '躍浪擊', sp: 30, dur: 15, kind: 'buff', atk: 1.0, text: '15 秒內攻擊力 +100%' },
+      { id: 'sk_skchr_skadi_3', name: '涌潮悲歌', sp: 60, dur: 15, kind: 'tide', atk: .8, text: '15 秒內攻擊力 +80%，每次攻擊掀起浪潮打擊周圍' }] },
+};
+export const OP_IDS = Object.keys(OPS);
+export const ELITE_REQ = [{ lv: 20, gold: 6000, mats: { MTL_ASC_DI: 2, MTL_SL_G2: 8 } }, { lv: 40, gold: 30000, mats: { MTL_ASC_DI: 6, MTL_SL_IRON3: 6, MTL_SL_RMA7012: 4 } }];
+export const SKILL_LV = l => [{}, { MTL_SKILL1: 2 }, { MTL_SKILL1: 4 }, { MTL_SKILL2: 3 }, { MTL_SKILL2: 5 }, { MTL_SKILL3: 3 }, { MTL_SKILL3: 6 }][l];
+
+// ───────── 敵人（Spine 與名稱為官方，數值為本作） ─────────
+// t: melee/ranged/caster；flip: 模型預設朝向
+export const ENEMIES = {
+  enemy_1007_slime: { name: '源石蟲', t: 'melee', hp: 1, atk: .7, def: .3, spd: 70, r: 20, fit: 70, xp: .6 },
+  enemy_1000_gopro: { name: '獵狗', t: 'melee', hp: .9, atk: .9, def: .3, spd: 150, r: 24, fit: 90, xp: .8 },
+  enemy_1002_nsabr: { name: '士兵', t: 'melee', hp: 1.4, atk: 1, def: 1, spd: 85, r: 26, fit: 140, xp: 1 },
+  enemy_1003_ncbow: { name: '弩手', t: 'ranged', hp: 1.1, atk: 1.1, def: .6, spd: 80, r: 26, fit: 140, xp: 1.1, range: 330, proj: '#ffb050' },
+  enemy_1006_shield: { name: '重裝防禦者', t: 'melee', hp: 3.5, atk: 1.3, def: 3, spd: 55, r: 32, fit: 165, xp: 2.5 },
+  enemy_1011_wizard: { name: '術師', t: 'caster', hp: 1, atk: 1.3, def: .4, res: 30, spd: 75, r: 26, fit: 140, xp: 1.3, range: 300, proj: '#c47bff' },
+  enemy_1027_mob: { name: '暴徒', t: 'melee', hp: 1.6, atk: 1.2, def: .8, spd: 95, r: 26, fit: 140, xp: 1.1 },
+  enemy_1028_mocock: { name: '雞尾酒投擲者', t: 'ranged', hp: 1.1, atk: 1.2, def: .5, spd: 85, r: 26, fit: 140, xp: 1.2, range: 300, proj: '#ff6a2a', aoe: 70 },
+  enemy_1014_rogue: { name: '雙持劍士', t: 'melee', hp: 1.5, atk: 1.1, def: .8, spd: 120, r: 26, fit: 145, xp: 1.3, fast: true },
+  enemy_1001_bigbo: { name: '大鮑勃', t: 'melee', hp: 6, atk: 1.8, def: 2.5, spd: 60, r: 40, fit: 190, xp: 5 },
+  enemy_1064_snsbr: { name: '雪怪小隊', t: 'melee', hp: 1.6, atk: 1.2, def: 1, spd: 90, r: 26, fit: 145, xp: 1.2 },
+  enemy_1065_snwolf: { name: '霜牙', t: 'melee', hp: 1.2, atk: 1.1, def: .5, spd: 160, r: 26, fit: 100, xp: 1.1 },
+  enemy_1068_snmage: { name: '雪怪術師', t: 'caster', hp: 1.2, atk: 1.4, def: .5, res: 40, spd: 75, r: 26, fit: 145, xp: 1.4, range: 300, proj: '#9be8ff', slow: true },
+  enemy_1069_icebrk: { name: '雪怪小隊鑿冰人', t: 'melee', hp: 4, atk: 1.6, def: 2.5, spd: 60, r: 34, fit: 175, xp: 3 },
+  enemy_1500_skulsr: { name: '碎骨', boss: true, t: 'melee', hp: 16, atk: 2, def: 1.5, spd: 95, r: 42, fit: 200, xp: 30, mech: 'skulsr' },
+  enemy_1507_mephi: { name: '梅菲斯特', boss: true, t: 'caster', hp: 20, atk: 2.2, def: 1, res: 40, spd: 70, r: 38, fit: 190, xp: 40, range: 340, proj: '#ff5fa0', mech: 'mephi' },
+  enemy_1505_frstar: { name: '霜星', boss: true, t: 'caster', hp: 26, atk: 2.5, def: 1.5, res: 50, spd: 80, r: 40, fit: 200, xp: 60, range: 360, proj: '#aef4ff', mech: 'frstar' },
+};
+
+// ───────── 區域 ─────────
+export const ZONES = [
+  { id: 'camp', name: '羅德島前進營地', lv: [1, 1], safe: true, ground: ['#5d6b4c', '#6a7656'], },
+  { id: 'z1', name: '龍門外環荒野', lv: [1, 12], ground: ['#6f7d45', '#7d8a4e', '#8a7a52'], decor: 'wild',
+    pool: ['enemy_1007_slime', 'enemy_1000_gopro', 'enemy_1002_nsabr', 'enemy_1003_ncbow'], elite: ['enemy_1006_shield'], boss: 'enemy_1500_skulsr', mat: ['MTL_SL_G1', 'MTL_SL_IRON1', 'MTL_SL_KETONE1', 'MTL_SL_STRG1'] },
+  { id: 'z2', name: '切城廢墟', lv: [12, 26], ground: ['#5b5a58', '#686460', '#4f4d4b'], decor: 'ruin',
+    pool: ['enemy_1027_mob', 'enemy_1028_mocock', 'enemy_1014_rogue', 'enemy_1011_wizard', 'enemy_1007_slime'], elite: ['enemy_1001_bigbo', 'enemy_1006_shield'], boss: 'enemy_1507_mephi', mat: ['MTL_SL_G2', 'MTL_SL_IRON2', 'MTL_SL_KETONE2', 'MTL_SL_STRG2', 'MTL_SL_BOSS1'] },
+  { id: 'z3', name: '烏薩斯凍原', lv: [26, 45], ground: ['#d7e1ea', '#c6d3df', '#e6edf3'], decor: 'snow',
+    pool: ['enemy_1064_snsbr', 'enemy_1065_snwolf', 'enemy_1068_snmage'], elite: ['enemy_1069_icebrk'], boss: 'enemy_1505_frstar', mat: ['MTL_SL_IRON3', 'MTL_SL_RMA7012', 'MTL_SL_KETONE2', 'MTL_SL_STRG2'] },
+];
+
+// ───────── 道具 ─────────
+export const RAR = [
+  { name: '普通', c: '#c9ced6', aff: 0 }, { name: '精良', c: '#6fdc6a', aff: 1 }, { name: '稀有', c: '#4fa7ff', aff: 2 },
+  { name: '史詩', c: '#c070ff', aff: 3 }, { name: '傳說', c: '#ffb52e', aff: 4 }];
+export const MATS = {
+  MTL_SL_G1: { name: '源岩', r: 0 }, MTL_SL_G2: { name: '固源岩', r: 1 },
+  MTL_SL_IRON1: { name: '破損裝置', r: 0 }, MTL_SL_IRON2: { name: '裝置', r: 1 }, MTL_SL_IRON3: { name: '全新裝置', r: 2 },
+  MTL_SL_KETONE1: { name: '雙酮', r: 0 }, MTL_SL_KETONE2: { name: '酮凝集', r: 1 },
+  MTL_SL_STRG1: { name: '酯原料', r: 0 }, MTL_SL_STRG2: { name: '聚酸酯', r: 1 },
+  MTL_SL_BOSS1: { name: '代糖', r: 0 }, MTL_SL_RMA7012: { name: 'RMA70-12', r: 3 },
+  MTL_ASC_DI: { name: '芯片助劑', r: 3, desc: '精英化所需的關鍵材料。由首領與精英敵人掉落。' },
+  MTL_SKILL1: { name: '技巧概要·卷1', r: 1, desc: '提升技能等級。' }, MTL_SKILL2: { name: '技巧概要·卷2', r: 2, desc: '提升技能等級。' }, MTL_SKILL3: { name: '技巧概要·卷3', r: 3, desc: '提升技能等級。' },
+  mod_unlock_token: { name: '模組數據塊', r: 4, desc: '重鑄裝備的一條詞條。' },
+  DIAMOND_SHD: { name: '合成玉', r: 3, desc: '稀有貨幣，可在軍需處購買高階裝備箱。' },
+};
+// 消耗品（作戰記錄圖示為官方；急救類為本作自繪）
+export const CONSUM = {
+  med1: { name: '急救噴劑', heal: .35, cd: 8, svg: 'med', c: '#ff6b6b', price: 60, desc: '立即回復 35% 生命。' },
+  med2: { name: '強效急救包', heal: .7, cd: 8, svg: 'med2', c: '#ff3d6e', price: 260, desc: '立即回復 70% 生命。' },
+  regen: { name: '再生合劑', hot: .6, hotDur: 10, cd: 20, svg: 'flask', c: '#5fe08a', price: 180, desc: '10 秒內持續回復 60% 生命。' },
+  ap_supply_lt_60: { name: '應急理智合劑', sp: 40, cd: 15, icon: 'ap_supply_lt_60', price: 220, desc: '立即回復 40 點技力。' },
+  rage: { name: '源石技藝增幅劑', buff: { atk: .3 }, dur: 30, cd: 45, svg: 'flask', c: '#ff9b3d', price: 400, desc: '30 秒內攻擊力 +30%。' },
+  guard: { name: '防護凝膠', buff: { def: .5, res: 15 }, dur: 30, cd: 45, svg: 'flask', c: '#57b6ff', price: 400, desc: '30 秒內防禦 +50%、法抗 +15。' },
+  sprite_exp_card_t1: { name: '基礎作戰記錄', xp: 200, icon: 'sprite_exp_card_t1', desc: '使用後獲得 200 經驗。' },
+  sprite_exp_card_t2: { name: '初級作戰記錄', xp: 600, icon: 'sprite_exp_card_t2', desc: '使用後獲得 600 經驗。' },
+  sprite_exp_card_t3: { name: '中級作戰記錄', xp: 2000, icon: 'sprite_exp_card_t3', desc: '使用後獲得 2000 經驗。' },
+  sprite_exp_card_t4: { name: '高級作戰記錄', xp: 6000, icon: 'sprite_exp_card_t4', desc: '使用後獲得 6000 經驗。' },
+};
+
+// 裝備底材：slot weapon/head/body/feet/mod
+export const SLOTS = [['weapon', '武器'], ['head', '頭部'], ['body', '護甲'], ['feet', '護靴'], ['mod', '模組']];
+export const BASES = [
+  { slot: 'weapon', name: '制式長刀', svg: 'blade', main: { atk: 14 } },
+  { slot: 'weapon', name: '源石法杖', svg: 'staff', main: { atk: 13, sp: 3 } },
+  { slot: 'weapon', name: '雙刃短劍', svg: 'dagger', main: { atk: 11, aspd: 6 } },
+  { slot: 'weapon', name: '深海大劍', svg: 'great', main: { atk: 18 }, minLv: 15 },
+  { slot: 'weapon', name: '赤霄型戰刃', svg: 'blade', main: { atk: 20, crit: 3 }, minLv: 28 },
+  { slot: 'head', name: '戰術頭盔', svg: 'helm', main: { hp: 60, def: 4 } },
+  { slot: 'head', name: '防護面罩', svg: 'mask', main: { hp: 40, res: 4 } },
+  { slot: 'body', name: '輕型護甲', svg: 'armor', main: { hp: 90, def: 6 } },
+  { slot: 'body', name: '重型防爆甲', svg: 'armor2', main: { hp: 140, def: 9, move: -3 }, minLv: 12 },
+  { slot: 'body', name: '源石塗層外套', svg: 'coat', main: { hp: 80, res: 6 } },
+  { slot: 'feet', name: '行軍靴', svg: 'boots', main: { hp: 40, move: 5 } },
+  { slot: 'feet', name: '鋼頭戰靴', svg: 'boots', main: { hp: 60, def: 4 } },
+  // 模組：圖示為官方模組圖
+  ...[['uniequip_002_amiya', '近衛模組 · 阿米婭'], ['uniequip_002_chen', '近衛模組 · 陳'], ['uniequip_002_nights', '術師模組'], ['uniequip_002_siege', '先鋒模組'],
+    ['uniequip_002_nearl', '重裝模組'], ['uniequip_002_red', '特種模組'], ['uniequip_002_rope', '特種模組 · 鉤索'], ['uniequip_002_otter', '輔助模組'],
+    ['uniequip_002_kalts', '醫療模組'], ['uniequip_002_mostma', '術師模組 · 高階'], ['uniequip_003_ash', '狙擊模組 · 進階'], ['uniequip_002_glacus', '輔助模組 · 減速']]
+    .map(([icon, name], i) => ({ slot: 'mod', name, icon, main: [{ atk: 6 }, { crit: 3 }, { sp: 4 }, { aspd: 5 }, { def: 5 }, { critDmg: 12 }][i % 6], minLv: [1, 1, 1, 1, 8, 8, 14, 14, 22, 30, 30, 22][i] })),
+];
+// 詞條：v(ilvl) 回傳數值
+export const AFFIX = {
+  atk: { n: '攻擊力', v: l => 3 + l * .9, f: x => `+${x | 0}` },
+  atkp: { n: '攻擊力', v: l => 3 + l * .12, f: x => `+${x.toFixed(1)}%`, p: 1 },
+  hp: { n: '生命上限', v: l => 25 + l * 9, f: x => `+${x | 0}` },
+  hpp: { n: '生命上限', v: l => 3 + l * .12, f: x => `+${x.toFixed(1)}%`, p: 1 },
+  def: { n: '防禦力', v: l => 3 + l * 1.1, f: x => `+${x | 0}` },
+  res: { n: '法術抗性', v: l => 2 + l * .2, f: x => `+${x | 0}` },
+  crit: { n: '暴擊率', v: l => 2 + l * .08, f: x => `+${x.toFixed(1)}%` },
+  critDmg: { n: '暴擊傷害', v: l => 8 + l * .5, f: x => `+${x | 0}%` },
+  aspd: { n: '攻擊速度', v: l => 4 + l * .12, f: x => `+${x | 0}` },
+  move: { n: '移動速度', v: l => 3 + l * .08, f: x => `+${x.toFixed(1)}%` },
+  sp: { n: '技力回復', v: l => 4 + l * .2, f: x => `+${x | 0}%` },
+  leech: { n: '生命竊取', v: l => .8 + l * .03, f: x => `+${x.toFixed(1)}%` },
+  elite: { n: '對精英／首領傷害', v: l => 6 + l * .3, f: x => `+${x | 0}%` },
+  gold: { n: '龍門幣掉落', v: l => 8 + l * .4, f: x => `+${x | 0}%` },
+  mf: { n: '稀有掉落率', v: l => 6 + l * .3, f: x => `+${x | 0}%` },
+  regen: { n: '每秒回復生命', v: l => 1 + l * .5, f: x => `+${x.toFixed(1)}` },
+};
+// 傳說特效
+export const LEGEND = [
+  { id: 'chain', t: '攻擊有 20% 機率引發源石電弧，彈跳 3 名敵人' },
+  { id: 'nova', t: '擊殺敵人時爆發冰霜新星，凍結周圍敵人 1.5 秒' },
+  { id: 'vamp', t: '暴擊時回復 2% 生命上限' },
+  { id: 'echo', t: '施放技能後 4 秒內攻擊速度 +50%' },
+  { id: 'thorn', t: '受擊時反彈 60% 防禦力的真實傷害' },
+];
+
+// ───────── 天賦 ─────────
+export const TALENTS = [
+  { id: 'off', name: '攻勢', c: '#ff6a55', nodes: [
+    { id: 'o1', n: '鋒刃', max: 5, t: '攻擊力 +3%', s: { atkp: 3 } },
+    { id: 'o2', n: '精準', max: 5, t: '暴擊率 +2%', s: { crit: 2 }, req: 2 },
+    { id: 'o3', n: '致命', max: 3, t: '暴擊傷害 +12%', s: { critDmg: 12 }, req: 5 },
+    { id: 'o4', n: '狂熱', max: 3, t: '攻擊速度 +6', s: { aspd: 6 }, req: 8 },
+    { id: 'o5', n: '處決', max: 2, t: '對生命低於 30% 的敵人傷害 +15%', s: { exec: 15 }, req: 11 },
+    { id: 'o6', n: '技力爆發', max: 1, t: '技能傷害 +25%', s: { skill: 25 }, req: 14 }] },
+  { id: 'def', name: '守護', c: '#5aa8ff', nodes: [
+    { id: 'd1', n: '堅韌', max: 5, t: '生命上限 +5%', s: { hpp: 5 } },
+    { id: 'd2', n: '鐵壁', max: 5, t: '防禦力 +6%', s: { defp: 6 }, req: 2 },
+    { id: 'd3', n: '源石抗性', max: 3, t: '法術抗性 +4', s: { res: 4 }, req: 5 },
+    { id: 'd4', n: '再生', max: 3, t: '每秒回復 0.4% 生命', s: { regenp: .4 }, req: 8 },
+    { id: 'd5', n: '血契', max: 2, t: '生命竊取 +1.5%', s: { leech: 1.5 }, req: 11 },
+    { id: 'd6', n: '不屈', max: 1, t: '受到致命傷時保留 1 點生命並無敵 2 秒（90 秒冷卻）', s: { undying: 1 }, req: 14 }] },
+  { id: 'tac', name: '戰術', c: '#5fe08a', nodes: [
+    { id: 't1', n: '迅捷', max: 3, t: '移動速度 +4%', s: { move: 4 } },
+    { id: 't2', n: '冷靜', max: 5, t: '技力回復 +8%', s: { sp: 8 }, req: 2 },
+    { id: 't3', n: '拾荒', max: 3, t: '龍門幣掉落 +12%', s: { gold: 12 }, req: 5 },
+    { id: 't4', n: '尋寶', max: 5, t: '稀有掉落率 +8%', s: { mf: 8 }, req: 5 },
+    { id: 't5', n: '翻滾專精', max: 3, t: '閃避冷卻 -12%', s: { dodge: 12 }, req: 8 },
+    { id: 't6', n: '戰地醫療', max: 2, t: '藥品效果 +20%、冷卻 -15%', s: { potion: 20 }, req: 11 }] },
+];
+
+export const xpNeed = lv => Math.floor(80 * Math.pow(lv, 1.55) + 40);
+export const MAX_LV = 60;
