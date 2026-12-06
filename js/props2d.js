@@ -296,7 +296,7 @@ const DRAW = {
 };
 
 // 統一後製：光源左上的明暗、底部環境光遮蔽、材質顆粒與深色描邊（只做一次並快取）
-function finish(c, g, w, h, foot, seed) {
+export function finish(c, g, w, h, foot, seed) {
   const img = g.getImageData(0, 0, w, h), d = img.data, mask = new Uint8ClampedArray(w * h); let s = Math.floor(seed * 99991) + 7;
   for (let i = 0, p = 0; i < d.length; i += 4, p++) {
     const a = d[i + 3]; if (a < 140) continue; mask[p] = 1;

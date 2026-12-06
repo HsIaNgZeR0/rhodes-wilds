@@ -1,4 +1,5 @@
 // 世界：程式生成地形、障礙物、出怪點，並以預先渲染的區塊繪製地面。
+import { finish } from './props2d.js';
 import { TILE, ZONES } from './data.js';
 
 export const W = 220, H = 252;
@@ -380,7 +381,7 @@ function drawWater(g, px, py, z, w, x, y) {
 
 // ───────── 物件精靈（預渲染） ─────────
 const spriteCache = new Map();
-function sprite(key, w, h, fn) { let c = spriteCache.get(key); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); spriteCache.set(key, c); } return c; }
+function sprite(key, w, h, fn) { let c = spriteCache.get(key); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); fn(g, w, h); finish(c, g, w, h, h, (key.length * 7 % 13 + 1) / 14); spriteCache.set(key, c); } return c; }
 const shadow = (g, x, y, rx, ry, a = .28) => { const gr = g.createRadialGradient(x, y, 0, x, y, rx); gr.addColorStop(0, `rgba(10,15,20,${a})`); gr.addColorStop(1, 'rgba(10,15,20,0)'); g.save(); g.scale(1, ry / rx); g.fillStyle = gr; g.beginPath(); g.arc(x, y * rx / ry, rx, 0, 7); g.fill(); g.restore(); };
 function blob(g, x, y, r, c1, c2) { const gr = g.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 

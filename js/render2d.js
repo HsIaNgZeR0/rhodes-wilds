@@ -5,7 +5,7 @@ import { Ground, GROUND_DECOR, drawObj, hash, W, H, WAYPOINTS, PLOTS } from './w
 import * as World from './world.js';
 const OUTPOSTS = World.OUTPOSTS || [];
 import { SpineAtlas } from './spine2d.js';
-import { drawProp } from './props2d.js';
+import { drawProp, finish } from './props2d.js';
 
 export const R = { cam: { x: 0, y: 0, shake: 0, zoom: .9, angle: 43 }, locked: false };
 let G, canvas, ctx, vw, vh, dpr, ground, ox = 0, oy = 0, zoom = .9;
@@ -110,6 +110,7 @@ function propArt(o) {
   } else if (k === 'hwy') {
     g.fillStyle = '#656b6c'; g.fillRect(x - 110, foot - 220, 220, 25); g.fillStyle = '#858782'; g.fillRect(x - 85, foot - 205, 28, 205); g.fillRect(x + 57, foot - 205, 28, 205);
   } else { box(55, 35, 26, '#656a64'); }
+  finish(c, g, c.width, c.height, foot, o.v); R.buildBudget--;
   const value = { canvas: c, foot: foot - (k === 'tower' ? 140 : 0), width: c.width }; art.set(key, value); return value;
 }
 
