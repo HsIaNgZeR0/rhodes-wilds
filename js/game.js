@@ -13,7 +13,7 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 
 // ───────── 存檔 ─────────
 function newSave() {
-  return { v: 1, op: 'char_002_amiya', lv: 1, xp: 0, elite: 0, gold: 300, bag: [], equip: {}, stack: { med1: 5, ap_supply_lt_60: 1, cage: 3, seed_rice: 6, seed_licorice: 4, outpost_beacon: 2 }, beaconGift: 1, belt: ['med1', 'ap_supply_lt_60', 'regen', 'rage'],
+  return { v: 1, op: 'char_002_amiya', lv: 1, xp: 0, elite: 0, gold: 300, bag: [], stash: [], stashCap: 100, equip: {}, stack: { med1: 5, ap_supply_lt_60: 1, cage: 3, seed_rice: 6, seed_licorice: 4, outpost_beacon: 2 }, beaconGift: 1, belt: ['med1', 'ap_supply_lt_60', 'regen', 'rage'],
     talents: {}, skillLv: {}, wp: { camp: 1 }, plots: [], pets: [], chests: {}, penCap: 6, bounties: [], story: 0, bossKills: {}, kills: 0, pos: { x: (CAMP.x + .5) * TILE, y: (CAMP.y + 2.5) * TILE }, uid: 1, shop: null, shopT: 0, intro: 0 };
 }
 G.load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) { if (!s.beaconGift) { s.beaconGift = 1; s.stack.outpost_beacon = (s.stack.outpost_beacon || 0) + 2; } return Object.assign(newSave(), s); } } catch (e) { } return newSave(); };
@@ -90,6 +90,13 @@ G.addStack = (id, n = 1) => { G.S.stack[id] = (G.S.stack[id] || 0) + n; };
 G.has = (mats) => Object.entries(mats).every(([k, v]) => (G.S.stack[k] || 0) >= v);
 G.pay = (mats) => { for (const [k, v] of Object.entries(mats)) G.S.stack[k] -= v; };
 G.BAG_MAX = 48;
+// 營地倉庫：只放裝備；在營地或已開設的前哨營地才能存取
+G.STASH_MAX = 300;
+G.nearStash = () => { const P = G.P; return Math.hypot(P.x / TILE - CAMP.x - .5, P.y / TILE - CAMP.y - .5) < 22 || !!inSafe(G, P.x, P.y); };
+G.stashCost = () => 3000 + Math.max(0, (G.S.stashCap || 100) - 100) / 50 * 4000;
+G.toStash = uid => { const S = G.S, i = S.bag.findIndex(x => x.uid === uid); if (i < 0) return false; if (S.stash.length >= S.stashCap) { G.msg('倉庫已滿', '#ff6a55'); return false; } S.stash.push(S.bag.splice(i, 1)[0]); return true; };
+G.fromStash = uid => { const S = G.S, i = S.stash.findIndex(x => x.uid === uid); if (i < 0) return false; if (S.bag.length >= G.BAG_MAX) { G.msg('背包已滿！', '#ff6a55'); return false; } S.bag.push(S.stash.splice(i, 1)[0]); return true; };
+G.expandStash = () => { const S = G.S, c = G.stashCost(); if (S.stashCap >= G.STASH_MAX) return '倉庫已達上限'; if (S.gold < c) return '龍門幣不足'; S.gold -= c; S.stashCap += 50; return 'ok'; };
 G.addItem = it => { if (G.S.bag.length >= G.BAG_MAX) { G.msg('背包已滿！', '#ff6a55'); return false; } G.S.bag.push(it); return true; };
 G.equip = uid => {
   const i = G.S.bag.findIndex(x => x.uid === uid); if (i < 0) return;

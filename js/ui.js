@@ -36,7 +36,7 @@ document.addEventListener('mousemove', e => { if (tip.style.display === 'block')
 document.addEventListener('mouseover', e => {
   const el = e.target.closest('[data-tip]'); if (!el) return;
   const k = el.dataset.tip;
-  if (k.startsWith('item:')) { const uid = +k.slice(5); const it = G.S.bag.find(x => x.uid === uid) || Object.values(G.S.equip).find(x => x?.uid === uid) || UI.shopItems?.find(x => x.uid === uid); if (it) showTip(tipHtml(it), e); }
+  if (k.startsWith('item:')) { const uid = +k.slice(5); const it = G.S.bag.find(x => x.uid === uid) || G.S.stash?.find(x => x.uid === uid) || Object.values(G.S.equip).find(x => x?.uid === uid) || UI.shopItems?.find(x => x.uid === uid); if (it) showTip(tipHtml(it), e); }
   else if (k.startsWith('stack:')) { const id = k.slice(6), m = MATS[id] || CONSUM[id]; showTip(`<div class="tt-name" style="color:${RAR[m.r ?? 1].c}">${esc(m.name)}</div><div class="tt-sub">持有 ${G.S.stack[id] || 0}</div><div class="tt-aff">${esc(m.desc || '用於強化、精英化等的素材。')}</div>`, e); }
   else showTip(`<div class="tt-aff">${k}</div>`, e);
 });
@@ -147,6 +147,7 @@ function render() {
   else if (n === 'map') h = mapPanel(head);
   else if (n === 'quest') h = questPanel(head, true);
   else if (n === 'help') h = helpPanel(head);
+  else if (n === 'stash') h = stashPanel(head);
   else if (n === 'home') h = homePanel(head);
   else if (n.startsWith('outpost_')) h = outpostPanel(head, n.slice(8));
   UI.destroyMap?.(); UI.destroyMap = null;
@@ -156,21 +157,32 @@ function render() {
 // 背包＋裝備（傑西卡＝商店、年＝鍛造 共用此面板）
 // 其他幹員有裝備時，可一鍵把裝備搬到目前幹員的空欄
 function copyOps() { const S = G.S, others = Object.entries(S.equips || {}).filter(([op, e]) => op !== S.op && OPS[op] && Object.values(e || {}).some(Boolean)); return others.length ? `<div class="copyeq">從其他幹員搬裝備：${others.map(([op]) => `<button data-act="copyeq" data-from="${op}"><img src="${IC(op)}">${OPS[op].name}</button>`).join('')}</div>` : ''; }
+// 裝備分類與排序（背包與倉庫共用）
+const eqCat = it => ['head', 'body', 'hands', 'feet'].includes(it.slot) ? 'armor' : String(it.slot).startsWith('token') ? 'token' : it.slot;
+const tabRow = (act, cur, list, count) => `<div class="ftabs">${list.map(([v, nm]) => `<button data-act="${act}" data-v="${v}" class="${cur === v ? 'on' : ''}">${nm}${count ? `<i>${count(v)}</i>` : ''}</button>`).join('')}</div>`;
+function eqShown(list) {
+  const bf = UI.bagF || 'all', bs = UI.bagSort || 'def'; let shown = list.filter(it => bf === 'all' || eqCat(it) === bf);
+  const isort = { rar: (a, b) => b.rar - a.rar || b.plus - a.plus, plus: (a, b) => (b.plus || 0) - (a.plus || 0) || b.rar - a.rar, score: (a, b) => G.itemScore(b) - G.itemScore(a), lv: (a, b) => (b.ilvl || 0) - (a.ilvl || 0) }[bs];
+  return isort ? [...shown].sort(isort) : shown;
+}
+const eqTabs = list => tabRow('bagf', UI.bagF || 'all', [['all', '全部'], ['weapon', '武器'], ['offhand', '副手'], ['armor', '防具'], ['mod', '模組'], ['badge', '徽章'], ['token', '信物']], v => v === 'all' ? list.length : list.filter(it => eqCat(it) === v).length)
+  + tabRow('bagsort', UI.bagSort || 'def', [['def', '原順序'], ['rar', '稀有度'], ['plus', '強化'], ['score', '評分'], ['lv', '物品等級']]);
+const itemCell = (it, act) => `<div class="cell r${it.rar}" data-act="${act}" data-uid="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}</div>`;
+function stashPanel(head) {
+  const S = G.S, near = G.nearStash(), full = S.stashCap >= G.STASH_MAX, cost = G.stashCost();
+  const grid = (list, act, cap) => eqShown(list).map(it => itemCell(it, act)).join('') + ((UI.bagF || 'all') === 'all' ? Array(Math.max(0, cap - list.length)).fill('<div class="cell empty"></div>').join('') : '') || '<div class="empty-t">這個分類沒有裝備</div>';
+  return head('營地倉庫', '只存放裝備。點一下在背包與倉庫之間搬移') + (near ? `${eqTabs([...S.bag, ...S.stash])}<div class="stashwrap">
+    <div><h4>背包 <small>${S.bag.length}/${G.BAG_MAX}</small><button data-act="stallin">全部存入（未鎖定）</button></h4><div class="grid">${grid(S.bag, 'stin', G.BAG_MAX)}</div></div>
+    <div><h4>倉庫 <small>${S.stash.length}/${S.stashCap}</small>${full ? '<span class="dim">已達上限</span>' : `<button data-act="stexp" ${S.gold >= cost ? '' : 'disabled'}>擴建 +50 格 · ${fmt(cost)} 幣</button>`}</h4><div class="grid">${grid(S.stash, 'stout', S.stashCap)}</div></div></div>`
+    : '<div class="detail hint">倉庫只能在羅德島前進營地或已開設的前哨營地使用。</div>');
+}
 function bagPanel(n, head) {
   const S = G.S, st = G.st;
   const forge = n === 'npc_nian', shop = n === 'npc_jesica';
   let title = forge ? head('年的鍛造台', '「要打得好用，就得敲得夠狠。」強化、分解與重鑄') : shop ? head('軍需處 · 傑西卡', '買賣裝備（右鍵直接出售）') : head('背包與裝備', '右鍵裝備／左鍵查看');
   const eq = SLOTS.map(([s, nm]) => { const it = S.equip[s]; return `<div class="eq-slot ${it ? 'r' + it.rar : ''}" data-eq="${s}" ${it ? `data-tip="item:${it.uid}"` : ''}>${it ? `<img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}` : `<span>${nm}</span>`}</div>`; }).join('');
   const stats = [['生命上限', st.maxHp], ['攻擊力', st.atk], ['防禦力', st.def], ['法術抗性', st.res], ['暴擊率', st.crit.toFixed(1) + '%'], ['暴擊傷害', Math.round(st.critDmg) + '%'], ['攻擊間隔', st.interval.toFixed(2) + 's'], ['移動速度', Math.round(st.move)], ['技力回復', st.spRegen.toFixed(1) + '/s'], ['生命竊取', st.leech.toFixed(1) + '%'], ['物理強度', '+' + st.physP.toFixed(1) + '%'], ['法術強度', '+' + st.artsP.toFixed(1) + '%'], ['物理穿透', st.physPen.toFixed(1) + '%'], ['法術穿透', Math.round(st.artsPen)], ['傷害減免', st.dr.toFixed(1) + '%'], ['冷卻縮減', st.cdr.toFixed(1) + '%'], ['受到治療', '+' + Math.round(st.healIn) + '%'], ['稀有掉落', '+' + Math.round(st.mf) + '%'], ['龍門幣掉落', '+' + Math.round(st.gold) + '%']];
-  // 裝備分類與排序
-  const eqCat = it => ['head', 'body', 'hands', 'feet'].includes(it.slot) ? 'armor' : String(it.slot).startsWith('token') ? 'token' : it.slot;
-  const bf = UI.bagF || 'all', bs = UI.bagSort || 'def';
-  let shown = S.bag.filter(it => bf === 'all' || eqCat(it) === bf);
-  const isort = { rar: (a, b) => b.rar - a.rar || b.plus - a.plus, plus: (a, b) => (b.plus || 0) - (a.plus || 0) || b.rar - a.rar, score: (a, b) => G.itemScore(b) - G.itemScore(a), lv: (a, b) => (b.ilvl || 0) - (a.ilvl || 0) }[bs];
-  if (isort) shown = [...shown].sort(isort);
-  const tabRow = (act, cur, list, count) => `<div class="ftabs">${list.map(([v, nm]) => `<button data-act="${act}" data-v="${v}" class="${cur === v ? 'on' : ''}">${nm}${count ? `<i>${count(v)}</i>` : ''}</button>`).join('')}</div>`;
-  const bagTabs = tabRow('bagf', bf, [['all', '全部'], ['weapon', '武器'], ['offhand', '副手'], ['armor', '防具'], ['mod', '模組'], ['badge', '徽章'], ['token', '信物']], v => v === 'all' ? S.bag.length : S.bag.filter(it => eqCat(it) === v).length)
-    + tabRow('bagsort', bs, [['def', '原順序'], ['rar', '稀有度'], ['plus', '強化'], ['score', '評分'], ['lv', '物品等級']]);
+  const bf = UI.bagF || 'all', shown = eqShown(S.bag), bagTabs = eqTabs(S.bag);
   const bag = shown.map(it => `<div class="cell r${it.rar} ${sel === it.uid ? 'sel' : ''}" data-item="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}${!G.eqOf(it) || G.itemScore(it) > G.itemScore(G.eqOf(it)) ? '<i class="up">▲</i>' : ''}</div>`).join('') + (bf === 'all' ? Array(Math.max(0, G.BAG_MAX - S.bag.length)).fill('<div class="cell empty"></div>').join('') : '');
   // 素材與消耗品分類與排序
   const stCat = k => { const c = CONSUM[k]; if (c?.grp) return c.grp; if (c?.food || FOODS[k]) return 'food'; if (c?.xp) return 'xp'; if (c?.cage || k === 'feed') return 'hunt'; if (k.startsWith('seed_') || CROPS[k]) return 'farm'; return 'mat'; };
@@ -188,7 +200,7 @@ function bagPanel(n, head) {
   else if (shop) side = shopSide();
   else if (it) side = `<div class="detail">${tipHtml(it)}<div class="btns">${S.bag.includes(it) ? `<button data-act="equip">裝備</button><button data-act="lock">${it.lock ? '解鎖' : '鎖定'}</button><button data-act="salv" class="warn">分解</button>` : `<button data-act="unequip">卸下</button>`}</div></div>`;
   else side = `<div class="stats">${stats.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="power">戰力 <b>${st.power}</b></div>`;
-  const tools = `<div class="bagtools"><span>${S.bag.length}/${G.BAG_MAX}</span><button data-act="sort">整理</button><button data-act="salvall" class="warn" title="分解所有未鎖定、未比目前更好的普通／精良裝備">分解低階</button>${shop ? '<button data-act="sellall" class="warn">出售低階</button>' : ''}</div>`;
+  const tools = `<div class="bagtools"><span>${S.bag.length}/${G.BAG_MAX}</span><button data-act="sort">整理</button><button data-act="openstash" ${G.nearStash() ? '' : 'disabled title="只能在營地或前哨營地使用"'}>倉庫</button><button data-act="salvall" class="warn" title="分解所有未鎖定、未比目前更好的普通／精良裝備">分解低階</button>${shop ? '<button data-act="sellall" class="warn">出售低階</button>' : ''}</div>`;
   return title + `<div class="bagwrap"><div class="col-eq"><div class="eqgrid">${eq}</div><div class="opname"><img src="${IC(S.op)}">${OPS[S.op].name}<small>${OPS[S.op].cls} · Lv${S.lv} · 專屬裝備</small></div>${copyOps()}${side}</div>
     <div class="col-bag">${tools}${bagTabs}<div class="grid">${bag || '<div class="empty-t">這個分類沒有裝備</div>'}</div><h4>素材與消耗品<small>　消耗品可拖曳到腰包（或點擊後按 1–4 設定）</small></h4>${stTabs}<div class="grid sm">${stacks || '<div class="empty-t">這個分類沒有物品</div>'}</div></div></div>`;
 }
@@ -336,6 +348,11 @@ modal.addEventListener('click', e => {
     case 'salv': if (it && S.bag.includes(it)) { if (it.lock) { G.msg('已鎖定的裝備無法分解', '#ff9b3d'); break; } const got = G.salvage(it.uid); sel = null; G.msg('分解獲得：' + Object.entries(got).map(([k, v]) => `${MATS[k].name}×${v}`).join('、'), '#c9d3dc'); } break;
     case 'salvall': { let n = 0; for (const x of [...S.bag]) { const eq = G.eqOf(x); if (!x.lock && x.rar <= 1 && eq && G.itemScore(x) <= G.itemScore(eq)) { G.salvage(x.uid); n++; } } G.msg(`分解了 ${n} 件低階裝備`, '#c9d3dc'); sel = null; break; }
     case 'sellall': { let n = 0, g = 0; for (const x of [...S.bag]) { const eq = G.eqOf(x); if (!x.lock && x.rar <= 1 && eq && G.itemScore(x) <= G.itemScore(eq)) { g += G.sellPrice(x); S.bag.splice(S.bag.indexOf(x), 1); n++; } } S.gold += g; G.msg(`出售 ${n} 件，獲得 ${g} 龍門幣`, '#ffd35a'); sel = null; break; }
+    case 'openstash': return UI.openPanel('stash');
+    case 'stin': G.toStash(+d.uid); hideTip(); break;
+    case 'stout': G.fromStash(+d.uid); hideTip(); break;
+    case 'stallin': for (const x of S.bag.filter(x => !x.lock)) if (!G.toStash(x.uid)) break; break;
+    case 'stexp': { const r = G.expandStash(); G.msg(r === 'ok' ? `倉庫擴建為 ${S.stashCap} 格` : r, r === 'ok' ? '#6dff8f' : '#ff6a55'); break; }
     case 'bagf': UI.bagF = d.v; break;
     case 'bagsort': UI.bagSort = d.v; break;
     case 'stf': UI.stF = d.v; break;
