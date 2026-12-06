@@ -58,37 +58,105 @@ export const ENEMIES = {
   enemy_1500_skulsr: { name: '碎骨', boss: true, t: 'melee', hp: 16, atk: 2, def: 1.5, spd: 95, r: 42, fit: 200, xp: 30, mech: 'skulsr' },
   enemy_1507_mephi: { name: '梅菲斯特', boss: true, t: 'caster', hp: 20, atk: 2.2, def: 1, res: 40, spd: 70, r: 38, fit: 190, xp: 40, range: 340, proj: '#ff5fa0', mech: 'mephi' },
   enemy_1505_frstar: { name: '霜星', boss: true, t: 'caster', hp: 26, atk: 2.5, def: 1.5, res: 50, spd: 80, r: 40, fit: 200, xp: 60, range: 360, proj: '#aef4ff', mech: 'frstar' },
-};
+  // ── 維多利亞（倫蒂尼姆近郊）：薩卡茲軍團 ──
+  enemy_1071_dftman: { name: '薩卡茲刀兵', t: 'melee', hp: 1.6, atk: 1.2, def: 1, spd: 95, r: 26, fit: 145, xp: 1.2 },
+  enemy_1073_dscout: { name: '薩卡茲哨兵', t: 'melee', hp: 1.2, atk: 1.1, def: .6, spd: 140, r: 26, fit: 140, xp: 1.1, fast: true },
+  enemy_1072_dlancer: { name: '薩卡茲穿刺手', t: 'melee', hp: 2, atk: 1.4, def: 1.2, spd: 90, r: 28, fit: 150, xp: 1.6 },
+  enemy_1022_dmage: { name: '薩卡茲術師', t: 'caster', hp: 1.3, atk: 1.5, def: .6, res: 45, spd: 75, r: 26, fit: 145, xp: 1.6, range: 320, proj: '#b06aff' },
+  enemy_1012_dcross: { name: '薩卡茲狙擊手', t: 'ranged', hp: 1.2, atk: 1.6, def: .7, spd: 75, r: 26, fit: 145, xp: 1.6, range: 400, proj: '#ff7a5a' },
+  enemy_1010_demon: { name: '薩卡茲大劍手', t: 'melee', hp: 4.5, atk: 2, def: 2, spd: 70, r: 34, fit: 175, xp: 3.5 },
+  enemy_1075_dmgswd: { name: '薩卡茲魔劍士', t: 'melee', hp: 3.6, atk: 2.1, def: 1.6, res: 30, spd: 95, r: 30, fit: 165, xp: 3.2 },
+  enemy_1274_stmram: { name: '蒸汽戰車', t: 'melee', hp: 5.5, atk: 1.8, def: 3, spd: 65, r: 40, fit: 190, xp: 4 },
+  enemy_1533_stmkgt: { name: '「最後的蒸汽騎士」', boss: true, t: 'melee', hp: 30, atk: 2.7, def: 2.5, res: 20, spd: 105, r: 44, fit: 210, xp: 75, mech: 'skulsr', mmsg: '蒸汽騎士噴出了高壓蒸汽！' },
+  // ── 卡西米爾：騎士競技 ──
+  enemy_1099_nbkght: { name: '無名獨立騎士', t: 'melee', hp: 1.8, atk: 1.3, def: 1.3, spd: 105, r: 28, fit: 150, xp: 1.4 },
+  enemy_1101_plkght: { name: '呼嘯騎士團學徒', t: 'melee', hp: 1.6, atk: 1.4, def: 1, spd: 125, r: 28, fit: 150, xp: 1.4, fast: true },
+  enemy_1103_wdkght: { name: '沸血騎士團學徒', t: 'melee', hp: 2.2, atk: 1.6, def: 1.2, spd: 110, r: 28, fit: 155, xp: 1.8 },
+  enemy_1104_lfkght: { name: '鋒盔騎士團學徒', t: 'melee', hp: 2.6, atk: 1.4, def: 2, spd: 95, r: 28, fit: 155, xp: 1.8 },
+  enemy_1184_cadkgt: { name: '散華騎士團學徒', t: 'caster', hp: 1.6, atk: 1.6, def: .8, res: 40, spd: 90, r: 28, fit: 150, xp: 1.8, range: 300, proj: '#ffd08a' },
+  enemy_1413_mmstck: { name: '賞金獵人「騎士」', t: 'ranged', hp: 1.8, atk: 1.7, def: 1, spd: 95, r: 28, fit: 150, xp: 1.9, range: 360, proj: '#ffcc55' },
+  enemy_1102_sdkght: { name: '持盾獨立騎士', t: 'melee', hp: 5, atk: 1.6, def: 3.4, spd: 70, r: 34, fit: 170, xp: 3.6 },
+  enemy_1181_napkgt: { name: '騎士領遊蕩者', t: 'melee', hp: 4.2, atk: 2.2, def: 2, spd: 100, r: 32, fit: 170, xp: 3.6 },
+  enemy_1524_bldkgt: { name: '血騎士狄開俄波利斯', boss: true, t: 'melee', hp: 34, atk: 2.9, def: 2.2, res: 20, spd: 115, r: 42, fit: 205, xp: 85, mech: 'skulsr', mmsg: '血騎士揮出了血色斬擊！' },
+  // ── 伊比利亞海岸：海嗣 ──
+  enemy_1147_dshond: { name: '殼海狂奔者', t: 'melee', hp: 1.5, atk: 1.4, def: .8, spd: 150, r: 26, fit: 120, xp: 1.4, fast: true },
+  enemy_1148_dssbr: { name: '底海滑動者', t: 'melee', hp: 2, atk: 1.5, def: 1, spd: 100, r: 28, fit: 130, xp: 1.6 },
+  enemy_1149_dsbow: { name: '脊海噴吐者', t: 'ranged', hp: 1.6, atk: 1.7, def: .8, spd: 80, r: 26, fit: 130, xp: 1.7, range: 360, proj: '#5fd8c8', slow: true },
+  enemy_1150_dsjely: { name: '浮海飄航者', t: 'caster', hp: 1.4, atk: 1.6, def: .5, res: 50, spd: 85, r: 26, fit: 130, xp: 1.7, range: 320, proj: '#8a7aff' },
+  enemy_2021_syfish: { name: '骨海漂流體', t: 'melee', hp: 1.4, atk: 1.3, def: .7, spd: 130, r: 24, fit: 115, xp: 1.3 },
+  enemy_2022_syzeni: { name: '固海鑿石者', t: 'melee', hp: 2.8, atk: 1.6, def: 2, spd: 80, r: 30, fit: 145, xp: 2 },
+  enemy_1151_dslntc: { name: '缽海收割者', t: 'melee', hp: 5, atk: 2.3, def: 1.8, spd: 95, r: 34, fit: 170, xp: 3.8 },
+  enemy_1153_dsexcu: { name: '始海穿刺者', t: 'melee', hp: 4.4, atk: 2.5, def: 1.6, spd: 110, r: 32, fit: 165, xp: 3.8 },
+  enemy_2025_syufo: { name: '掠海漂移體', t: 'caster', hp: 3.6, atk: 2.2, def: 1.2, res: 50, spd: 90, r: 32, fit: 160, xp: 3.6, range: 340, proj: '#4fe0ff' },
+  enemy_1521_dslily: { name: '鹽風主教昆圖斯', boss: true, t: 'caster', hp: 38, atk: 3.1, def: 1.8, res: 55, spd: 80, r: 42, fit: 210, xp: 95, range: 380, proj: '#6fe8d8', mech: 'mephi', summon: 'enemy_2021_syfish', mmsg: '昆圖斯呼喚了海嗣！' },
+  // ── 大炎山野：山海眾 ──
+  enemy_1296_ymknif: { name: '山海眾散兵', t: 'melee', hp: 2, atk: 1.6, def: 1.2, spd: 115, r: 26, fit: 145, xp: 1.8, fast: true },
+  enemy_1297_ymflag: { name: '山海眾傳令手', t: 'ranged', hp: 1.8, atk: 1.8, def: 1, spd: 90, r: 26, fit: 145, xp: 1.9, range: 360, proj: '#ff8a4a' },
+  enemy_1298_ymmonk: { name: '山海眾冒矢者', t: 'melee', hp: 3, atk: 1.7, def: 2.2, spd: 90, r: 28, fit: 150, xp: 2.1 },
+  enemy_1299_ymkilr: { name: '山海眾頭目', t: 'melee', hp: 6, atk: 2.6, def: 2.4, spd: 100, r: 34, fit: 175, xp: 4.5 },
+  enemy_1302_ymtro: { name: '「履平沙」', t: 'caster', hp: 5, atk: 2.6, def: 1.6, res: 50, spd: 85, r: 34, fit: 175, xp: 4.5, range: 360, proj: '#e8c070', aoe: 90 },
+  enemy_1526_sfsui: { name: '歲相', boss: true, t: 'caster', hp: 44, atk: 3.4, def: 2.4, res: 60, spd: 85, r: 46, fit: 220, xp: 120, range: 380, proj: '#ffd070', mech: 'frstar', mmsg: '歲相的力量正在匯聚……' },};
 
 // ───────── 區域 ─────────
 export const ZONES = [
   { id: 'camp', name: '羅德島前進營地', lv: [1, 1], safe: true, ground: ['#647544', '#6f7f4a', '#5c6b40'] },
   { id: 'z1', name: '龍門外環荒野', lv: [1, 12], ground: ['#a08a62', '#b09a70', '#8f7c58', '#9c8f6c'], decor: 'wild',
     pool: ['enemy_1007_slime', 'enemy_1000_gopro', 'enemy_1002_nsabr', 'enemy_1003_ncbow', 'enemy_1013_airdrp'], elite: ['enemy_1006_shield'],
-    animals: ['an_hopper', 'an_hopper', 'an_moss', 'an_bird', 'an_fluff', 'an_peck', 'an_herb'], bigAnimals: ['an_hopper2', 'an_moss2'], boss: 'enemy_1500_skulsr', mat: ['MTL_SL_G1', 'MTL_SL_IRON1', 'MTL_SL_KETONE1', 'MTL_SL_STRG1'] },
+    animals: ['an_hopper', 'an_hopper', 'an_moss', 'an_bird', 'an_fluff', 'an_peck', 'an_herb'], bigAnimals: ['an_hopper2', 'an_moss2'], boss: 'enemy_1500_skulsr', mat: ['MTL_SL_G1', 'MTL_SL_STRG1', 'MTL_SL_RUSH1', 'MTL_SL_ALCOHOL1', 'MTL_ASC_PIO1', 'MTL_ASC_MED1'], bossMat: ['MTL_SL_G2', 'MTL_SL_RUSH2'] },
   { id: 'z2', name: '切城廢墟', lv: [12, 26], ground: ['#6e6b67', '#625f5b', '#7a756d', '#5a5652'], decor: 'ruin',
     pool: ['enemy_1027_mob', 'enemy_1028_mocock', 'enemy_1014_rogue', 'enemy_1011_wizard', 'enemy_1007_slime', 'enemy_1029_shdsbr', 'enemy_1032_katar', 'enemy_1024_mortar'], elite: ['enemy_1001_bigbo', 'enemy_1006_shield'],
-    animals: ['an_crab', 'an_crab', 'an_crab2', 'an_sand', 'an_flower', 'an_bird'], bigAnimals: ['an_crab3'], boss: 'enemy_1507_mephi', mat: ['MTL_SL_G2', 'MTL_SL_IRON2', 'MTL_SL_KETONE2', 'MTL_SL_STRG2', 'MTL_SL_BOSS1'] },
+    animals: ['an_crab', 'an_crab', 'an_crab2', 'an_sand', 'an_flower', 'an_bird'], bigAnimals: ['an_crab3'], boss: 'enemy_1507_mephi', mat: ['MTL_SL_G2', 'MTL_SL_IRON1', 'MTL_SL_IRON2', 'MTL_SL_KETONE1', 'MTL_SL_KETONE2', 'MTL_SL_BOSS1', 'MTL_SL_PG1', 'MTL_ASC_GRD1', 'MTL_ASC_SNP1'], bossMat: ['MTL_SL_BOSS2', 'MTL_SL_STRG2'] },
   { id: 'z3', name: '烏薩斯凍原', lv: [26, 45], ground: ['#d7e1ea', '#c6d3df', '#e6edf3'], decor: 'snow',
     pool: ['enemy_1064_snsbr', 'enemy_1065_snwolf', 'enemy_1068_snmage', 'enemy_1038_lunmag'], elite: ['enemy_1069_icebrk', 'enemy_1045_hammer'],
-    animals: ['an_fluff', 'an_spirit', 'an_hopper', 'an_moss'], bigAnimals: ['an_spirit', 'an_hopper2', 'an_moss2'], boss: 'enemy_1505_frstar', mat: ['MTL_SL_IRON3', 'MTL_SL_RMA7012', 'MTL_SL_KETONE2', 'MTL_SL_STRG2'] },
-];
+    animals: ['an_fluff', 'an_spirit', 'an_hopper', 'an_moss'], bigAnimals: ['an_spirit', 'an_hopper2', 'an_moss2'], boss: 'enemy_1505_frstar', mat: ['MTL_SL_G3', 'MTL_SL_IRON3', 'MTL_SL_MANGANESE1', 'MTL_SL_RMA7012', 'MTL_SL_OC3', 'MTL_ASC_CST1', 'MTL_ASC_SPC1'], bossMat: ['MTL_SL_BOSS3', 'MTL_SL_RMA7012'] },
+  { id: 'z4', name: '維多利亞·倫蒂尼姆近郊', lv: [44, 50], ground: ['#5e6458', '#535a4f', '#686c60', '#4d4f48'], decor: 'steam',
+    pool: ['enemy_1071_dftman', 'enemy_1073_dscout', 'enemy_1072_dlancer', 'enemy_1022_dmage', 'enemy_1012_dcross'], elite: ['enemy_1010_demon', 'enemy_1075_dmgswd', 'enemy_1274_stmram'],
+    animals: ['an_mouse', 'an_mouse', 'an_scale'], bigAnimals: ['an_scale2'], boss: 'enemy_1533_stmkgt', mat: ['MTL_SL_BOSS3', 'MTL_SL_CCF', 'MTL_SL_PLCF', 'MTL_SL_DJ', 'MTL_SL_IAM3', 'MTL_SL_RUSH3', 'MTL_ASC_CST2', 'MTL_ASC_SNP2'], bossMat: ['MTL_SL_BOSS4', 'MTL_SL_DJ4'] },
+  { id: 'z5', name: '卡西米爾·騎士平原', lv: [48, 54], ground: ['#8a9a5a', '#95a462', '#7c8c50', '#a0a86a'], decor: 'knight',
+    pool: ['enemy_1099_nbkght', 'enemy_1101_plkght', 'enemy_1103_wdkght', 'enemy_1104_lfkght', 'enemy_1184_cadkgt', 'enemy_1413_mmstck'], elite: ['enemy_1102_sdkght', 'enemy_1181_napkgt'],
+    animals: ['an_hop', 'an_hop', 'an_egg'], bigAnimals: ['an_pack'], boss: 'enemy_1524_bldkgt', mat: ['MTL_SL_IRON4', 'MTL_SL_MANGANESE2', 'MTL_SL_PG2', 'MTL_SL_XW', 'MTL_SL_ALCOHOL2', 'MTL_SL_STRG3', 'MTL_ASC_GRD2', 'MTL_ASC_TNK2'], bossMat: ['MTL_SL_RUSH4', 'MTL_SL_XWB'] },
+  { id: 'z6', name: '伊比利亞·鹽風海岸', lv: [52, 58], ground: ['#4a5258', '#3f474d', '#565e62', '#5d6460'], decor: 'coast',
+    pool: ['enemy_1147_dshond', 'enemy_1148_dssbr', 'enemy_1149_dsbow', 'enemy_1150_dsjely', 'enemy_2021_syfish', 'enemy_2022_syzeni'], elite: ['enemy_1151_dslntc', 'enemy_1153_dsexcu', 'enemy_2025_syufo'],
+    animals: ['an_hermit', 'an_hermit', 'an_swampcrab'], bigAnimals: ['an_spiky'], boss: 'enemy_1521_dslily', mat: ['MTL_SL_ZY', 'MTL_SL_SS', 'MTL_SL_PGEL3', 'MTL_SL_KETONE3', 'MTL_SL_JH', 'MTL_SL_YHT', 'MTL_ASC_SPC2', 'MTL_ASC_MED2'], bossMat: ['MTL_SL_ZYK', 'MTL_SL_RS', 'MTL_SL_YHT4'] },
+  { id: 'z7', name: '大炎·山海之間', lv: [56, 60], ground: ['#7d7a5e', '#8a8564', '#6e6c54', '#968e6a'], decor: 'yan',
+    pool: ['enemy_1296_ymknif', 'enemy_1297_ymflag', 'enemy_1298_ymmonk'], elite: ['enemy_1299_ymkilr', 'enemy_1302_ymtro'],
+    animals: ['an_twig', 'an_twig', 'an_bird'], bigAnimals: ['an_bell', 'an_icewing'], boss: 'enemy_1526_sfsui', mat: ['MTL_SL_HT', 'MTL_SL_G4', 'MTL_SL_STRG4', 'MTL_SL_RMA7024', 'MTL_SL_OC4', 'MTL_SL_PGEL4', 'MTL_ASC_PIO2', 'MTL_ASC_SUP2'], bossMat: ['MTL_SL_KETONE4', 'MTL_SL_HTT', 'MTL_SL_QGT', 'MTL_SL_PP', 'MTL_SL_BN', 'MTL_SL_DS', 'MTL_SL_OEU', 'MTL_SL_SHJ', 'MTL_SL_DYT'] },];
 
 // ───────── 道具 ─────────
 export const RAR = [
   { name: '普通', c: '#c9ced6', aff: 0 }, { name: '精良', c: '#6fdc6a', aff: 1 }, { name: '稀有', c: '#4fa7ff', aff: 2 },
   { name: '史詩', c: '#c070ff', aff: 3 }, { name: '傳說', c: '#ffb52e', aff: 4 }];
 export const MATS = {
-  MTL_SL_G1: { name: '源岩', r: 0 }, MTL_SL_G2: { name: '固源岩', r: 1 },
-  MTL_SL_IRON1: { name: '破損裝置', r: 0 }, MTL_SL_IRON2: { name: '裝置', r: 1 }, MTL_SL_IRON3: { name: '全新裝置', r: 2 },
-  MTL_SL_KETONE1: { name: '雙酮', r: 0 }, MTL_SL_KETONE2: { name: '酮凝集', r: 1 },
-  MTL_SL_STRG1: { name: '酯原料', r: 0 }, MTL_SL_STRG2: { name: '聚酸酯', r: 1 },
-  MTL_SL_BOSS1: { name: '代糖', r: 0 }, MTL_SL_RMA7012: { name: 'RMA70-12', r: 3 },
+  DIAMOND_SHD: { name: '合成玉', r: 3, desc: '稀有貨幣，可在軍需處購買高階裝備箱。' },
   MTL_ASC_DI: { name: '芯片助劑', r: 3, desc: '精英化所需的關鍵材料。由首領與精英敵人掉落。' },
   MTL_SKILL1: { name: '技巧概要·卷1', r: 1, desc: '提升技能等級。' }, MTL_SKILL2: { name: '技巧概要·卷2', r: 2, desc: '提升技能等級。' }, MTL_SKILL3: { name: '技巧概要·卷3', r: 3, desc: '提升技能等級。' },
   mod_unlock_token: { name: '模組數據塊', r: 4, desc: '重鑄裝備的一條詞條。' },
-  DIAMOND_SHD: { name: '合成玉', r: 3, desc: '稀有貨幣，可在軍需處購買高階裝備箱。' },
+  mod_update_token_1: { name: '數據增補條', r: 3, sell: 300 }, mod_update_token_2: { name: '數據增補儀', r: 4, sell: 800 },
 };
+// 本家養成素材：各地區特產（區域 mat 清單決定掉落地），強化裝備時依裝備等級使用不同階的源岩／異鐵
+const MAT_DEF = [
+  ['MTL_SL_G1', '源岩', 0], ['MTL_SL_G2', '固源岩', 1], ['MTL_SL_G3', '固源岩組', 2], ['MTL_SL_G4', '提純源岩', 3],
+  ['MTL_SL_STRG1', '代糖', 0], ['MTL_SL_STRG2', '糖', 1], ['MTL_SL_STRG3', '糖組', 2], ['MTL_SL_STRG4', '糖聚塊', 3],
+  ['MTL_SL_RUSH1', '酯原料', 0], ['MTL_SL_RUSH2', '聚酸酯', 1], ['MTL_SL_RUSH3', '聚酸酯組', 2], ['MTL_SL_RUSH4', '聚酸酯塊', 3],
+  ['MTL_SL_IRON1', '異鐵碎片', 0], ['MTL_SL_IRON2', '異鐵', 1], ['MTL_SL_IRON3', '異鐵組', 2], ['MTL_SL_IRON4', '異鐵塊', 3],
+  ['MTL_SL_KETONE1', '雙酮', 0], ['MTL_SL_KETONE2', '酮凝集', 1], ['MTL_SL_KETONE3', '酮凝集組', 2], ['MTL_SL_KETONE4', '酮陣列', 3],
+  ['MTL_SL_BOSS1', '破損裝置', 0], ['MTL_SL_BOSS2', '裝置', 1], ['MTL_SL_BOSS3', '全新裝置', 2], ['MTL_SL_BOSS4', '改量裝置', 3],
+  ['MTL_SL_ALCOHOL1', '扭轉醇', 2], ['MTL_SL_ALCOHOL2', '白馬醇', 3], ['MTL_SL_MANGANESE1', '輕錳礦', 2], ['MTL_SL_MANGANESE2', '三水錳礦', 3],
+  ['MTL_SL_PG1', '研磨石', 2], ['MTL_SL_PG2', '五水研磨石', 3], ['MTL_SL_RMA7012', 'RMA70-12', 2], ['MTL_SL_RMA7024', 'RMA70-24', 3],
+  ['MTL_SL_PGEL3', '凝膠', 2], ['MTL_SL_PGEL4', '聚合凝膠', 3], ['MTL_SL_IAM3', '熾合金', 2], ['MTL_SL_IAM4', '熾合金塊', 3],
+  ['MTL_SL_OC3', '晶體元件', 2], ['MTL_SL_OC4', '晶體電路', 3], ['MTL_SL_SS', '半自然溶劑', 2], ['MTL_SL_RS', '精煉溶劑', 3],
+  ['MTL_SL_CCF', '化合切削液', 2], ['MTL_SL_PLCF', '切削原液', 3], ['MTL_SL_ZY', '轉質鹽組', 2], ['MTL_SL_ZYK', '轉質鹽聚塊', 3],
+  ['MTL_SL_XW', '褐素纖維', 2], ['MTL_SL_XWB', '固化纖維板', 3], ['MTL_SL_HT', '環烴聚質', 2], ['MTL_SL_HTT', '環烴預製體', 3],
+  ['MTL_SL_JH', '類凝結核', 2], ['MTL_SL_QGT', '手性屈光體', 3], ['MTL_SL_YHT', '液化高能氣體', 2], ['MTL_SL_YHT4', '液化醚吸聚體', 3],
+  ['MTL_SL_DJ', '電極單元', 2], ['MTL_SL_DJ4', '聚能動力單元', 3],
+  ['MTL_SL_PP', '聚合劑', 4], ['MTL_SL_BN', '雙極納米片', 4], ['MTL_SL_DS', 'D32鋼', 4], ['MTL_SL_OEU', '晶體電子單元', 4], ['MTL_SL_SHJ', '燒結核凝晶', 4], ['MTL_SL_DYT', '重相位對映體', 4],
+  ['MTL_ASC_PIO1', '先鋒芯片', 2], ['MTL_ASC_PIO2', '先鋒芯片組', 3], ['MTL_ASC_GRD1', '近衛芯片', 2], ['MTL_ASC_GRD2', '近衛芯片組', 3],
+  ['MTL_ASC_TNK1', '重裝芯片', 2], ['MTL_ASC_TNK2', '重裝芯片組', 3], ['MTL_ASC_SNP1', '狙擊芯片', 2], ['MTL_ASC_SNP2', '狙擊芯片組', 3],
+  ['MTL_ASC_CST1', '術師芯片', 2], ['MTL_ASC_CST2', '術師芯片組', 3], ['MTL_ASC_MED1', '醫療芯片', 2], ['MTL_ASC_MED2', '醫療芯片組', 3],
+  ['MTL_ASC_SUP1', '輔助芯片', 2], ['MTL_ASC_SUP2', '輔助芯片組', 3], ['MTL_ASC_SPC1', '特種芯片', 2], ['MTL_ASC_SPC2', '特種芯片組', 3],
+];
+const SELL_BY_R = [6, 18, 45, 120, 400];
+for (const [id, name, r] of MAT_DEF) MATS[id] = { name, r, sell: SELL_BY_R[r], desc: id.startsWith('MTL_SL_') && /G\d|IRON\d/.test(id) ? '本家養成素材。強化裝備時使用（裝備等級越高需要越高階的素材）。' : '本家養成素材。各地區的特產，可賣給傑西卡換龍門幣。' };
 // 消耗品（作戰記錄圖示為官方；急救類為本作自繪）
 export const CONSUM = {
   med1: { name: '急救噴劑', heal: .35, cd: 8, svg: 'med', c: '#ff6b6b', price: 60, desc: '立即回復 35% 生命。' },
@@ -241,6 +309,19 @@ export const ANIMALS = {
   an_herb: { name: '香草翼獸', spine: 'enemy_7054_xbsmi', icon: 'sandbox_1_animal_21', hp: 1.2, atk: .6, fit: 110, flee: 1, drop: [['dragon', 1, 2]], out: [['dragon', 1]], cap: .9 },
   an_sand: { name: '遊砂獸', spine: 'enemy_7057_xbrok', icon: 'sandbox_1_animal_22', hp: 2, atk: 1.1, fit: 110, drop: [['snake', 1, 2], ['shell', 1, 1, .25]], out: [['snake', 1], ['shell', 1, .15]], cap: .8 },
   an_flower: { name: '擬南獸', spine: 'enemy_7051_xbcas', icon: 'sandbox_1_animal_24', hp: 1.4, atk: .6, fit: 110, flee: 1, drop: [['flower', 1, 2]], out: [['flower', 1]], cap: .9 },
+  // 新地區狩獵物（圖示為本家敵人頭像）
+  an_mouse: { name: '荒地鼷獸', spine: 'enemy_7016_shushu', icon: 'enemy_7016_shushu', hp: 1.2, atk: .6, fit: 85, flee: 1, drop: [['venison', 1, 2], ['MTL_SL_BOSS3', 1, 1, .15]], out: [['venison', 1], ['MTL_SL_CCF', 1, .15]], cap: 1 },
+  an_scale: { name: '噪鱗', spine: 'enemy_7066_xbpffr', icon: 'enemy_7066_xbpffr', hp: 2.2, atk: 1.2, fit: 110, drop: [['snake', 1, 2], ['shell', 1, 1, .3]], out: [['snake', 1], ['MTL_SL_DJ', 1, .12]], cap: .85 },
+  an_scale2: { name: '狂噪鱗', spine: 'enemy_7072_xbfrog', icon: 'enemy_7072_xbfrog', hp: 5.5, atk: 1.8, fit: 170, big: 1, drop: [['snake', 2, 4], ['MTL_SL_IAM3', 1, 2]], out: [['snake', 2], ['MTL_SL_IAM3', 1, .2]], cap: .45 },
+  an_hop: { name: '蹦躂羽獸', spine: 'enemy_10186_ppparc', icon: 'enemy_10186_ppparc', hp: 1, atk: .5, fit: 95, flee: 1, drop: [['poultry', 1, 2], ['wings', 1, 2]], out: [['wings', 1], ['egg', 1, .5]], cap: 1 },
+  an_egg: { name: '抱蛋羽獸', spine: 'enemy_10141_xdpeng', icon: 'enemy_10141_xdpeng', hp: 1.3, atk: .5, fit: 100, flee: 1, drop: [['egg', 1, 3]], out: [['egg', 2]], cap: .95 },
+  an_pack: { name: '放歸馱獸', spine: 'enemy_7049_xbnum', icon: 'enemy_7049_xbnum', hp: 6, atk: 1.6, fit: 175, big: 1, drop: [['beef', 3, 5], ['MTL_SL_XW', 1, 2]], out: [['beef', 2], ['MTL_SL_XW', 1, .2]], cap: .45 },
+  an_hermit: { name: '寶箱寄居磐蟹', spine: 'enemy_7068_xbchst', icon: 'enemy_7068_xbchst', hp: 2, atk: 1, fit: 105, drop: [['crab', 1, 2], ['gold_ore', 1, 1, .35]], out: [['crab', 1], ['gold_ore', 1, .2]], cap: .9 },
+  an_swampcrab: { name: '沼澤鉗獸', spine: 'enemy_1287_ducrb', icon: 'enemy_1287_ducrb', hp: 2.4, atk: 1.3, fit: 115, drop: [['crab', 1, 3], ['MTL_SL_ZY', 1, 1, .15]], out: [['crab', 1], ['MTL_SL_SS', 1, .15]], cap: .8 },
+  an_spiky: { name: '刺稜殼獸', spine: 'enemy_7020_xbtor', icon: 'enemy_7020_xbtor', hp: 6.5, atk: 1.9, fit: 175, big: 1, drop: [['shell', 2, 3], ['MTL_SL_JH', 1, 2]], out: [['shell', 1], ['MTL_SL_JH', 1, .2]], cap: .4 },
+  an_twig: { name: '擬樹蟲', spine: 'enemy_7065_xbpnst', icon: 'enemy_7065_xbpnst', hp: 1.6, atk: .8, fit: 105, flee: 1, drop: [['dragon', 1, 2], ['MTL_SL_HT', 1, 1, .15]], out: [['dragon', 1], ['MTL_SL_HT', 1, .12]], cap: .95 },
+  an_bell: { name: '晶玲獸', spine: 'enemy_7027_xbbtl', icon: 'enemy_7027_xbbtl', hp: 7, atk: 2, fit: 180, big: 1, drop: [['shard', 1, 3], ['MTL_SL_OC4', 1, 2]], out: [['shard', 1], ['MTL_SL_OC4', 1, .15]], cap: .35 },
+  an_icewing: { name: '冰翼獸', spine: 'enemy_7077_xbicdg', icon: 'enemy_7077_xbicdg', hp: 7.5, atk: 2.2, fit: 185, big: 1, drop: [['wings', 2, 4], ['MTL_SL_RMA7024', 1, 2]], out: [['wings', 2], ['MTL_SL_RMA7024', 1, .15]], cap: .35 },
 };
 for (const [id, a] of Object.entries(ANIMALS)) ENEMIES[id] = { name: a.name, animal: 1, dir: 'animal', spine: a.spine, t: 'melee', hp: a.hp, atk: a.atk, def: .5, spd: a.flee ? 150 : 90, r: a.big ? 36 : 26, fit: a.fit, xp: .5 * a.hp, flee: a.flee };
 // 料理（炊事台）：吃下回復生命並獲得 10 分鐘料理效果，同時只能有一種

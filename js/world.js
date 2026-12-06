@@ -1,7 +1,8 @@
 // 世界：程式生成地形、障礙物、出怪點，並以預先渲染的區塊繪製地面。
 import { TILE, ZONES } from './data.js';
 
-export const W = 220, H = 140;
+export const W = 220, H = 252;
+export const SOUTH = 141;   // 南半部（第 4～7 區）起始列
 const rngOf = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const hash = (x, y, s = 0) => { let h = x * 374761393 + y * 668265263 + s * 2147483647; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const sm = t => t * t * (3 - 2 * t);
@@ -18,16 +19,22 @@ export const CAMP = { x: 16, y: 66 };
 export const HOME = { x0: 4, y0: 76, x1: 31, y1: 100 };
 export const PLOTS = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) PLOTS.push({ x: 6 + c, y: 80 + r + (r > 1 ? 1 : 0) });
 export const KITCHEN = { x: 17, y: 81 }, PEN = { x0: 19, y0: 86, x1: 29, y1: 98 }, HOMESIGN = { x: 10, y: 78 };
-export const GATES = [{ x: 78, ys: [[60, 70], [22, 30], [108, 116]] }, { x: 152, ys: [[64, 74], [28, 36], [110, 118]] }];
-export const BOSSES = [{ zone: 1, x: 58, y: 20 }, { zone: 2, x: 128, y: 118 }, { zone: 3, x: 198, y: 30 }];
+export const GATES = [{ x: 78, y0: 1, y1: 140, ys: [[60, 70], [22, 30], [108, 116]] }, { x: 152, y0: 1, y1: 140, ys: [[64, 74], [28, 36], [110, 118]] },
+  { x: 165, y0: 141, y1: 250, ys: [[176, 186], [222, 230]] }, { x: 110, y0: 141, y1: 250, ys: [[160, 168], [204, 212]] }, { x: 55, y0: 141, y1: 250, ys: [[178, 186], [226, 232]] }];
+// 南北交界：只有凍原南方的冰谷可以通往維多利亞
+export const HWALL = { y: 140, x0: 1, x1: 218, xs: [[178, 190]] };
+export const BOSSES = [{ zone: 1, x: 58, y: 20 }, { zone: 2, x: 128, y: 118 }, { zone: 3, x: 198, y: 30 }, { zone: 4, x: 200, y: 222 }, { zone: 5, x: 132, y: 232 }, { zone: 6, x: 82, y: 222 }, { zone: 7, x: 24, y: 214 }];
 export const WAYPOINTS = [{ id: 'camp', name: '前進營地', x: 19, y: 70 }, { id: 'w1', name: '外環檢查站', x: 46, y: 104 }, { id: 'w1b', name: '高架橋下', x: 50, y: 44 },
-  { id: 'w2', name: '切城外圍', x: 92, y: 64 }, { id: 'w2b', name: '中央廣場', x: 122, y: 92 }, { id: 'w3', name: '凍原營火', x: 166, y: 84 }, { id: 'w3b', name: '廢棄車站', x: 196, y: 58 }];
+  { id: 'w2', name: '切城外圍', x: 92, y: 64 }, { id: 'w2b', name: '中央廣場', x: 122, y: 92 }, { id: 'w3', name: '凍原營火', x: 166, y: 84 }, { id: 'w3b', name: '廢棄車站', x: 196, y: 58 },
+  { id: 'w4', name: '倫蒂尼姆外城', x: 186, y: 154 }, { id: 'w4b', name: '蒸汽工廠區', x: 192, y: 196 }, { id: 'w5', name: '騎士驛站', x: 148, y: 172 }, { id: 'w5b', name: '競技場外圍', x: 128, y: 210 },
+  { id: 'w6', name: '漁村廢墟', x: 92, y: 166 }, { id: 'w6b', name: '燈塔岬角', x: 70, y: 208 }, { id: 'w7', name: '山門', x: 40, y: 166 }, { id: 'w7b', name: '雲海亭', x: 18, y: 190 }];
 
 // 區域邊界帶雜訊
 export function zoneIndexAt(tx, ty) {
   const n = (noise(tx * .08, ty * .08, 99) - .5) * 6;
   if (Math.hypot(tx - CAMP.x, ty - CAMP.y) < 10 + n * .3) return 0;
   if (tx >= HOME.x0 - 1 && tx <= HOME.x1 + 1 && ty >= HOME.y0 - 2 && ty <= HOME.y1 + 1) return 0;
+  if (ty + n * .4 >= SOUTH) return tx + n >= 165 ? 4 : tx + n >= 110 ? 5 : tx + n >= 55 ? 6 : 7;
   if (tx + n < 78) return 1;
   if (tx + n < 152) return 2;
   return 3;
@@ -55,7 +62,9 @@ export function genWorld(seed = 20261206) {
   for (let y = 0; y < H; y++) { block[idx(0, y)] = block[idx(W - 1, y)] = 1; }
   // 公路（外環高速公路與郊區道路）
   const roads = [[16, 66, 46, 104], [16, 66, 50, 44], [50, 44, 58, 22], [46, 104, 80, 112], [50, 44, 80, 26], [46, 104, 64, 70], [64, 70, 80, 65],
-    [152, 69, 166, 84], [166, 84, 196, 58], [196, 58, 198, 32], [152, 32, 196, 58], [152, 114, 180, 112], [180, 112, 166, 84], [16, 66, 17, 78]];
+    [152, 69, 166, 84], [166, 84, 196, 58], [196, 58, 198, 32], [152, 32, 196, 58], [152, 114, 180, 112], [180, 112, 166, 84], [16, 66, 17, 78],
+    [180, 112, 184, 140], [184, 140, 186, 154], [186, 154, 192, 196], [192, 196, 200, 222], [186, 154, 165, 181], [165, 181, 148, 172], [148, 172, 128, 210], [128, 210, 132, 232],
+    [148, 172, 110, 164], [110, 164, 92, 166], [92, 166, 70, 208], [70, 208, 82, 222], [92, 166, 55, 182], [55, 182, 40, 166], [40, 166, 18, 190], [18, 190, 24, 214]];
   const roadPts = [];
   const stamp = (px, py, rad) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = Math.round(px) + dx, y = Math.round(py) + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; const v = Math.max(0, 1 - Math.hypot(x - px, y - py) / rad); if (v > road[idx(x, y)]) road[idx(x, y)] = v; } };
   roads.forEach(([x0, y0, x1, y1]) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)); for (let i = 0; i <= n; i++) { const t = i / n; const wob = Math.sin(t * Math.PI * 2 + x0) * 1.6 * Math.sin(t * Math.PI); const p = { x: x0 + (x1 - x0) * t + wob * .5, y: y0 + (y1 - y0) * t + wob }; roadPts.push(p); stamp(p.x, p.y, 2.6); } });
@@ -65,7 +74,7 @@ export function genWorld(seed = 20261206) {
 
   // 區域交界岩壁（凍原側為冰崖、切城側為倒塌的城牆）
   GATES.forEach(g => {
-    for (let y = 1; y < H - 1; y++) {
+    for (let y = g.y0; y < Math.min(H - 1, g.y1); y++) {
       if (g.ys.some(([a, b]) => y >= a && y <= b)) { for (let k = -3; k <= 3; k++) stamp(g.x + k, y, 2); continue; }
       const off = Math.round((noise(y * .15, g.x, 5) - .5) * 6);
       const th = 2 + (noise(y * .3, g.x, 8) > .55 ? 1 : 0);
@@ -73,11 +82,20 @@ export function genWorld(seed = 20261206) {
       objs.push({ k: 'cliff', x: g.x + off, y, z: zone[idx(g.x + off + 2, y)], v: rnd() });
     }
   });
+  // 南北交界牆（凍原側為冰崖）
+  for (let x = HWALL.x0; x <= HWALL.x1; x++) {
+    if (HWALL.xs.some(([a, b]) => x >= a && x <= b)) { for (let k = -3; k <= 3; k++) stamp(x, HWALL.y + k, 2); continue; }
+    const off = Math.round((noise(x * .15, 3, 6) - .5) * 4);
+    for (let k = 0; k < 3; k++) block[idx(x, HWALL.y + off + k - 1)] = 1;
+    if (x % 1 === 0) objs.push({ k: 'cliff', x, y: HWALL.y + off, z: zone[idx(x, HWALL.y - 4)], v: rnd() });
+  }
+  // 伊比利亞：南方海岸（深水不可走）
+  for (let y = 200; y < H - 1; y++) for (let x = 56; x < 110; x++) { if (zone[idx(x, y)] !== 6) continue; const sea = H - 14 + (noise(x * .08, 1, 12) - .5) * 14; if (y > sea && !isReserved(x, y)) block[idx(x, y)] = 2; }
   // 水域：外環偶有積水窪地；凍原有結冰湖
   for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
-    const z = zone[idx(x, y)]; if (z !== 1 && z !== 3) continue;
+    const z = zone[idx(x, y)]; if (z !== 1 && z !== 3 && z !== 4 && z !== 7) continue;
     const n = fbm(x * .07, y * .07, 31 + z);
-    if (n > (z === 3 ? .72 : .8) && !isReserved(x, y) && !nearRoad(x, y) && !homeArea(x, y)) block[idx(x, y)] = 2;
+    if (n > (z === 3 ? .72 : z === 7 ? .74 : .8) && !isReserved(x, y) && !nearRoad(x, y) && !homeArea(x, y)) block[idx(x, y)] = 2;
   }
   const put = (k, x, y, size = 0, extra = {}) => {
     if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2) return false;
@@ -124,8 +142,41 @@ export function genWorld(seed = 20261206) {
       else if (r < .018) put('crystal', x, y);
       else if (r < .022) put('bunker', x, y, 1);
       else if (r < .07) deco('drift', x, y);
+    } else if (z === 4) {   // 維多利亞：紅磚工廠、蒸汽管線、煤氣燈、霧
+      if (dens > .58 && r < .05) put('brick', x, y, 1, { hgt: 2 + rnd() * 3 });
+      else if (r < .012) put('pipe', x, y, 0, { a: rnd() < .5 ? 0 : 1 });
+      else if (r < .018) put('gaslamp', x, y);
+      else if (r < .024) put('container', x, y);
+      else if (r < .03) put('crystal', x, y);
+      else if (r < .07) deco('debris', x, y);
+      else if (r < .08) deco('barrel', x, y);
+    } else if (z === 5) {   // 卡西米爾：騎士營帳、競技旗、木柵、零星樹
+      if (dens > .65 && r < .04) put('pavilion', x, y, 1);
+      else if (r < .01) put('tree', x, y);
+      else if (r < .016) put('kbanner', x, y);
+      else if (r < .022) put('hay', x, y);
+      else if (r < .028) put('rock', x, y);
+      else if (r < .034) put('kfence', x, y, 0, { a: rnd() < .5 ? 0 : 1 });
+      else if (r < .09) deco('grass', x, y);
+      else if (r < .1) deco('flower', x, y);
+    } else if (z === 6) {   // 伊比利亞：黑礁、海嗣增生、沉船、漁村殘骸
+      if (dens > .6 && r < .05) put('coral', x, y);
+      else if (r < .016) put('blackrock', x, y);
+      else if (r < .02) put('wreck', x, y, 1);
+      else if (r < .026) put('hut', x, y, 1);
+      else if (r < .03) put('crystal', x, y);
+      else if (r < .08) deco('pebble', x, y);
+    } else if (z === 7) {   // 大炎：喀斯特石柱、松、樓閣、燈籠
+      if (dens > .62 && r < .06) put('karst', x, y, 1);
+      else if (r < .014) put('ypine', x, y);
+      else if (r < .018) put('lantern', x, y);
+      else if (r < .022) put('pagoda', x, y, 1);
+      else if (r < .028) put('rock', x, y);
+      else if (r < .08) deco('grass', x, y);
     }
   }
+  // 伊比利亞燈塔、大炎樓閣（地標）
+  put('lighthouse', 64, 232, 1); put('pagoda', 30, 176, 1); put('pagoda', 14, 200, 1);
   // 凍原鐵路（裝飾）與廢棄車廂
   for (let x = 153; x < W - 2; x++) { const y = 58 + Math.round(Math.sin(x * .05) * 3); objs.push({ k: 'rail', x, y, z: 3, v: rnd(), deco: 1 }); road[idx(x, y)] = Math.max(road[idx(x, y)], .35); if (x % 17 === 0 && !isReserved(x, y - 2)) put('traincar', x, y - 2, 0); }
   // 營地：羅德島帳篷、補給、營火、旗幟、登陸艦船體
@@ -140,20 +191,20 @@ export function genWorld(seed = 20261206) {
   objs.push({ k: 'trough', x: 27, y: 87, z: 0, v: 0 }); block[idx(27, 87)] = 1;
   for (let y = HOME.y0; y <= HOME.y1; y++) for (let x = HOME.x0; x <= HOME.x1; x++) if (rnd() < .12 && !PLOTS.some(p => p.x === x && p.y === y)) objs.push({ k: 'grass', x: x + rnd() - .5, y: y + rnd() - .5, z: 0, v: rnd(), deco: 1 });
   // 出怪點、獸群、補給箱
-  const lvAt = (x, y, z) => { const Z = ZONES[z]; const t = z === 1 ? Math.min(1, Math.hypot(x - CAMP.x, y - CAMP.y) / 70) : z === 2 ? (x - 78) / 74 : (x - 152) / 66; return Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * Math.max(0, Math.min(1, t))); };
+  const lvAt = (x, y, z) => { const Z = ZONES[z]; const t = z === 1 ? Math.min(1, Math.hypot(x - CAMP.x, y - CAMP.y) / 70) : z === 2 ? (x - 78) / 74 : z === 3 ? (x - 152) / 66 : z === 4 ? (y - 141) / 100 : z === 5 ? (165 - x) / 55 : z === 6 ? (110 - x) / 55 : (55 - x) / 55; return Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * Math.max(0, Math.min(1, t))); };
   const packs = [], herds = [], chests = [];
-  for (let i = 0; i < 9000 && packs.length < 190; i++) {
+  for (let i = 0; i < 9000 && packs.length < 330; i++) {
     const x = 3 + Math.floor(rnd() * (W - 6)), y = 3 + Math.floor(rnd() * (H - 6));
     const z = zone[idx(x, y)]; if (!z || !free(x, y, 1) || isReserved(x, y) || Math.hypot(x - CAMP.x, y - CAMP.y) < 18) continue;
     if (packs.some(p => Math.hypot(p.x - x, p.y - y) < 8)) continue;
     packs.push({ x, y, z, lv: lvAt(x, y, z), elite: rnd() < .14 });
   }
-  for (let i = 0; i < 6000 && herds.length < 70; i++) {
+  for (let i = 0; i < 6000 && herds.length < 120; i++) {
     const x = 3 + Math.floor(rnd() * (W - 6)), y = 3 + Math.floor(rnd() * (H - 6));
     const z = zone[idx(x, y)]; if (!z || !free(x, y, 1) || street[idx(x, y)] || Math.hypot(x - CAMP.x, y - CAMP.y) < 14 || herds.some(p => Math.hypot(p.x - x, p.y - y) < 10) || packs.some(p => Math.hypot(p.x - x, p.y - y) < 5)) continue;
     herds.push({ x, y, z, lv: Math.max(1, lvAt(x, y, z) - 1), herd: 1, big: rnd() < .18 });
   }
-  for (let i = 0; i < 6000 && chests.length < 80; i++) {
+  for (let i = 0; i < 6000 && chests.length < 140; i++) {
     const x = 3 + Math.floor(rnd() * (W - 6)), y = 3 + Math.floor(rnd() * (H - 6));
     const z = zone[idx(x, y)]; if (!z || !free(x, y, 0) || isReserved(x, y) || chests.some(p => Math.hypot(p.x - x, p.y - y) < 9)) continue;
     block[idx(x, y)] = 1; chests.push({ x, y, z, lv: lvAt(x, y, z), rare: rnd() < .15 });

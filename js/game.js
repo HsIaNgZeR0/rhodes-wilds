@@ -89,7 +89,7 @@ G.unequip = slot => { const it = G.S.equip[slot]; if (!it || G.S.bag.length >= G
 G.salvage = uid => {
   const i = G.S.bag.findIndex(x => x.uid === uid); if (i < 0) return; const it = G.S.bag[i]; if (it.lock) return;
   G.S.bag.splice(i, 1);
-  const z = it.ilvl < 12 ? 1 : it.ilvl < 26 ? 2 : 3, mats = ZONES[z].mat;
+  const z = G.zoneForLv(it.ilvl), mats = ZONES[z].mat;
   const got = {}; const n = 1 + it.rar + Math.floor(it.plus / 3);
   for (let k = 0; k < n; k++) { const m = pick(mats); got[m] = (got[m] || 0) + 1; }
   got[z === 1 ? 'MTL_SL_G1' : 'MTL_SL_G2'] = (got[z === 1 ? 'MTL_SL_G1' : 'MTL_SL_G2'] || 0) + 1 + it.rar;
@@ -99,7 +99,10 @@ G.salvage = uid => {
 };
 // 強化（黑色沙漠／天堂式：高強化有失敗與降階風險）
 G.ENH_RATE = [1, 1, 1, 1, .95, .9, .8, .7, .6, .5, .42, .34, .26, .19, .13];
-G.enhCost = it => ({ gold: Math.round(80 * (1 + it.ilvl * .25) * (it.plus + 1) * (1 + it.rar * .3)), mats: { [it.ilvl < 20 ? 'MTL_SL_G1' : 'MTL_SL_G2']: 1 + Math.floor(it.plus / 2), ...(it.plus >= 8 ? { MTL_SL_IRON2: it.plus - 6 } : {}) } });
+G.enhCost = it => ({ gold: Math.round(80 * (1 + it.ilvl * .25) * (it.plus + 1) * (1 + it.rar * .3)), mats: { ['MTL_SL_G' + G.matTier(it.ilvl)]: 1 + Math.floor(it.plus / 2), ...(it.plus >= 8 ? { ['MTL_SL_IRON' + G.matTier(it.ilvl)]: it.plus - 6 } : {}) } });
+// 裝備等級→素材階級（1 源岩／2 固源岩…）與對應地區
+G.matTier = l => l < 20 ? 1 : l < 40 ? 2 : l < 52 ? 3 : 4;
+G.zoneForLv = l => { for (let z = ZONES.length - 1; z >= 1; z--) if (l >= ZONES[z].lv[0]) return z; return 1; };
 G.enhance = it => {
   if (it.plus >= 15) return 'max';
   const c = G.enhCost(it); if (G.S.gold < c.gold || !G.has(c.mats)) return 'poor';
@@ -385,7 +388,7 @@ G.teleport = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.
 
 // ───────── 委託與主線 ─────────
 G.newBounties = () => {
-  const S = G.S, list = [], zMax = S.lv < 12 ? 1 : S.lv < 26 ? 2 : 3;
+  const S = G.S, list = [], zMax = G.zoneForLv(S.lv);
   for (let i = 0; i < 3; i++) {
     const z = Math.max(1, zMax - (i === 2 ? 1 : 0)), Z = ZONES[z], r = rnd();
     if (r < .6) { const en = pick(Z.pool); list.push({ type: 'kill', en, n: 8 + Math.floor(rnd() * 8), have: 0, z }); }
@@ -405,9 +408,17 @@ G.STORY = [
   { t: '擊敗切城南方的首領「梅菲斯特」', ok: () => G.S.bossKills.enemy_1507_mephi },
   { t: '升到 40 級並完成精英化 2', ok: () => G.S.elite >= 2 },
   { t: '深入烏薩斯凍原，擊敗首領「霜星」', ok: () => G.S.bossKills.enemy_1505_frstar },
+  { t: '從凍原南方的冰谷南下，抵達維多利亞·倫蒂尼姆近郊', ok: () => G.S.wp.w4 },
+  { t: '擊敗「最後的蒸汽騎士」', ok: () => G.S.bossKills.enemy_1533_stmkgt },
+  { t: '向西穿過城牆，進入卡西米爾·騎士平原', ok: () => G.S.wp.w5 },
+  { t: '擊敗血騎士狄開俄波利斯', ok: () => G.S.bossKills.enemy_1524_bldkgt },
+  { t: '繼續向西，抵達伊比利亞·鹽風海岸', ok: () => G.S.wp.w6 },
+  { t: '擊敗鹽風主教昆圖斯', ok: () => G.S.bossKills.enemy_1521_dslily },
+  { t: '最後一段旅程：大炎·山海之間', ok: () => G.S.wp.w7 },
+  { t: '擊敗歲相', ok: () => G.S.bossKills.enemy_1526_sfsui },
   { t: '主線完成！繼續刷裝、衝強化，挑戰更高等級的首領', ok: () => false },
 ];
-G.storyRewards = [[200, { med1: 3 }], [400, { med1: 3, sprite_exp_card_t1: 3 }], [800, { MTL_ASC_DI: 1, med2: 2 }], [1500, { regen: 3 }], [2000, { sprite_exp_card_t3: 2 }], [4000, { MTL_ASC_DI: 2, MTL_SKILL2: 3 }], [6000, { med2: 5 }], [10000, { mod_unlock_token: 3, DIAMOND_SHD: 20 }]];
+G.storyRewards = [[200, { med1: 3 }], [400, { med1: 3, sprite_exp_card_t1: 3 }], [800, { MTL_ASC_DI: 1, med2: 2 }], [1500, { regen: 3 }], [2000, { sprite_exp_card_t3: 2 }], [4000, { MTL_ASC_DI: 2, MTL_SKILL2: 3 }], [6000, { med2: 5 }], [10000, { mod_unlock_token: 3, DIAMOND_SHD: 20 }], [12000, { sprite_exp_card_t4: 3 }], [15000, { MTL_SL_BOSS4: 2, mod_update_token_1: 1 }], [15000, { sprite_exp_card_t4: 4 }], [20000, { MTL_SL_RUSH4: 2, DIAMOND_SHD: 30 }], [20000, { sprite_exp_card_t4: 5 }], [25000, { MTL_SL_ZYK: 2, mod_update_token_2: 1 }], [25000, { MTL_SL_PP: 1 }], [50000, { MTL_SL_BN: 1, MTL_SL_DS: 1, DIAMOND_SHD: 60 }]];
 function checkStory() {
   const S = G.S; const st = G.STORY[S.story];
   if (st && st.ok()) { const [g, it] = G.storyRewards[S.story] || [0, {}]; S.gold += g; for (const [k, v] of Object.entries(it)) G.addStack(k, v); S.story++; G.msg(`主線達成：${st.t}（獎勵 ${g} 龍門幣）`, '#7fd4ff'); G.sfx('level'); }
@@ -456,6 +467,9 @@ G.killEnemy = en => {
   if (rnd() < .06 + (en.elite ? .3 : 0)) G.drop(en.x - 20, en.y, { stack: pick(['med1', 'med1', 'regen', 'ap_supply_lt_60', 'med2']), n: 1 });
   if (rnd() < (en.boss ? 1 : en.elite ? .2 : .03)) G.drop(en.x + 20, en.y, { stack: en.lv < 15 ? 'sprite_exp_card_t1' : en.lv < 30 ? 'sprite_exp_card_t2' : 'sprite_exp_card_t3', n: en.boss ? 3 : 1 });
   if (en.boss && rnd() < .5) G.drop(en.x, en.y + 30, { stack: 'mod_unlock_token', n: 1 });
+  // 地區首領特產（高階素材）
+  if (en.boss && Z.bossMat) for (let k = 0; k < 2; k++) G.drop(en.x + (rnd() - .5) * 90, en.y + 20 + rnd() * 30, { stack: pick(Z.bossMat), n: 1 });
+  if (en.elite && Z.bossMat && rnd() < .12) G.drop(en.x, en.y + 20, { stack: pick(Z.bossMat), n: 1 });
 };
 G.drop = (x, y, d) => G.drops.push({ x, y, ...d, t: 0, vz: -260 - rnd() * 140, z: 0 });
 
@@ -504,16 +518,16 @@ function bossMech(en) {
   const P = G.P, m = en.E.mech;
   if (m === 'skulsr') { // 碎骨：投擲燃燒瓶（三處延遲爆炸）
     for (let i = 0; i < 4; i++) { const x = P.x + (rnd() - .5) * 260, y = P.y + (rnd() - .5) * 200; G.tele.push({ x, y, R: 95, t: 0, d: 1.2, dmg: en.atk * 1.3, type: 'phys', c: '255,110,40', src: en, burn: true }); }
-    G.msg('碎骨投出了燃燒瓶！', '#ff9b3d');
+    G.msg(en.E.mmsg || '碎骨投出了燃燒瓶！', '#ff9b3d');
   } else if (m === 'mephi') { // 梅菲斯特：召喚源石蟲並治療周圍
-    for (let i = 0; i < 4; i++) G.spawnEnemy('enemy_1007_slime', en.x + (rnd() - .5) * 200, en.y + (rnd() - .5) * 200, en.lv - 2, { summon: 1 }).aggro = true;
+    for (let i = 0; i < 4; i++) G.spawnEnemy(en.E.summon || 'enemy_1007_slime', en.x + (rnd() - .5) * 200, en.y + (rnd() - .5) * 200, en.lv - 2, { summon: 1 }).aggro = true;
     G.tele.push({ x: en.x, y: en.y, R: 220, t: 0, d: 1.4, dmg: en.atk * 1.1, type: 'arts', c: '255,80,160', src: en });
-    G.msg('梅菲斯特召喚了源石蟲！', '#ff5fa0');
+    G.msg(en.E.mmsg || '梅菲斯特召喚了源石蟲！', '#ff5fa0');
   } else if (m === 'frstar') { // 霜星：冰環與冰柱
     const ring = rnd() < .5;
     if (ring) G.tele.push({ x: en.x, y: en.y, R: 300, t: 0, d: 1.5, dmg: en.atk * 1.5, type: 'arts', c: '150,230,255', src: en, slow: true });
     else for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; G.tele.push({ x: P.x + Math.cos(a) * 130, y: P.y + Math.sin(a) * 100, R: 80, t: 0, d: 1.1 + i * .08, dmg: en.atk * 1.2, type: 'arts', c: '150,230,255', src: en, slow: true }); }
-    G.msg('霜星正在凝聚寒氣……', '#aef4ff');
+    G.msg(en.E.mmsg || '霜星正在凝聚寒氣……', '#aef4ff');
   }
 }
 

@@ -210,7 +210,7 @@ function mapPanel(head) {
 function drawBigMap() {
   const c = $('#bigmap'); if (!c) return; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(G.minimap, 0, 0, c.width, c.height);
   g.font = '700 22px "Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.75)';
-  [['龍門外環', 40, 46], ['切城廢墟', 115, 46], ['烏薩斯凍原', 186, 66], ['家園', 17, 74]].forEach(([n, x, y]) => g.fillText(n, x * 6, y * 6));
+  [['龍門外環', 40, 46], ['切城廢墟', 115, 46], ['烏薩斯凍原', 186, 66], ['家園', 17, 74], ['維多利亞', 186, 196], ['卡西米爾', 132, 196], ['伊比利亞', 80, 196], ['大炎', 26, 196]].forEach(([n, x, y]) => g.fillText(n, x * 6, y * 6));
   WAYPOINTS.forEach(w => { g.fillStyle = G.S.wp[w.id] ? '#7fd4ff' : '#888'; g.beginPath(); g.arc(w.x * 6, w.y * 6, 9, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '600 15px "Noto Sans TC"'; g.fillText(w.name, w.x * 6, w.y * 6 - 14); });
   BOSSES.forEach(b => { const Z = ZONES[b.zone]; g.strokeStyle = '#ff5a4a'; g.lineWidth = 3; g.beginPath(); g.arc(b.x * 6, b.y * 6, 14, 0, 7); g.stroke(); g.fillStyle = '#ff8a7a'; g.fillText(ENEMIES[Z.boss].name, b.x * 6, b.y * 6 + 34); });
   const P = G.P; g.fillStyle = '#ffd35a'; g.beginPath(); g.arc(P.x / 64 * 6, P.y / 64 * 6, 8, 0, 7); g.fill(); g.strokeStyle = '#000'; g.stroke();
@@ -234,7 +234,7 @@ function helpPanel(head) {
   <p><kbd>W A S D</kbd> 移動　<kbd>左鍵</kbd>（按住）朝游標攻擊　<kbd>空白鍵</kbd>／<kbd>右鍵</kbd> 翻滾閃避（無敵）</p>
   <p><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 技能（消耗技力，技力會自動回復、攻擊命中也會回復）　<kbd>1–4</kbd> 腰包藥品</p>
   <p><b>點一下畫面</b>鎖定滑鼠後，移動滑鼠自由轉動視角（像薩爾達），攻擊與技能朝鏡頭前方並自動鎖定附近敵人；<kbd>Esc</kbd> 解除鎖定。　<kbd>Z</kbd><kbd>X</kbd>／<kbd>滑鼠中鍵</kbd>拖曳 也能轉　<kbd>滾輪</kbd> 縮放</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
-  <div><h3>玩法</h3><p>從營地出發，往東穿越三個區域：龍門外環荒野 → 切城廢墟 → 烏薩斯凍原，越往東越強。擊敗敵人可獲得經驗、龍門幣、素材與裝備（普通／精良／稀有／史詩／傳說）。金色名牌的是精英敵人，掉落更好的東西。</p>
+  <div><h3>玩法</h3><p>從營地出發，往東穿越三個區域：龍門外環荒野 → 切城廢墟 → 烏薩斯凍原，越往東越強；凍原南方的關口通往維多利亞 → 卡西米爾 → 伊比利亞 → 大炎，越往西越強。各地區有自己的特產素材、敵人與可捕捉生物。擊敗敵人可獲得經驗、龍門幣、素材與裝備（普通／精良／稀有／史詩／傳說）。金色名牌的是精英敵人，掉落更好的東西。</p>
   <p>等級 20、40 需要精英化才能繼續升級，精英化也會解鎖新技能。裝備可以到年那裡強化，最高 +15。</p>
   <p>傷害分為<b style="color:#fff">物理</b>（受防禦減免）和<b style="color:#c79bff">法術</b>（受法抗百分比減免），和本家一樣。</p></div>
   <div class="p-foot"><label>音量 <input type="range" min="0" max="1" step=".1" value="${G.vol ?? 1}" data-vol></label><button data-act="save">存檔</button><button data-act="reset" class="warn">刪除存檔重來</button></div></div>`;
