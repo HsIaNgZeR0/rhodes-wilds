@@ -354,6 +354,8 @@ G.cast = i => {
   }
   G.refreshStats();
 };
+// 藥劑掉落：價格越高越稀有，tier 越高（精英／首領／補給箱）越容易出高級藥
+G.randDrug = (tier = 0) => { const ks = Object.keys(CONSUM).filter(k => CONSUM[k].grp && CONSUM[k].price); const w = ks.map(k => Math.pow(60 / CONSUM[k].price, 1 - tier * .3)); let r = rnd() * w.reduce((x, y) => x + y, 0); for (let i = 0; i < ks.length; i++) if ((r -= w[i]) <= 0) return ks[i]; return ks[0]; };
 G.usePotion = id => {
   if (!id) return; const c = CONSUM[id], P = G.P; if (!c || P.dead) return;
   if (!(G.S.stack[id] > 0)) { G.msg(`${c.name} 已用完`, '#ff9b3d'); return; }
@@ -484,7 +486,7 @@ G.killEnemy = en => {
   if (rnd() < (en.elite || en.boss ? 1 : .22)) G.drop(en.x + (rnd() - .5) * 60, en.y + (rnd() - .5) * 40, { stack: pick(Z.mat), n: 1 + (en.boss ? 3 : 0) });
   if (rnd() < (en.boss ? 1 : en.elite ? .25 : .02)) G.drop(en.x, en.y + 20, { stack: 'MTL_ASC_DI', n: en.boss ? 1 + (rnd() < .4 ? 1 : 0) : 1 });
   if (rnd() < (en.boss ? .8 : en.elite ? .3 : .025)) G.drop(en.x, en.y - 10, { stack: en.lv < 15 ? 'MTL_SKILL1' : en.lv < 30 ? 'MTL_SKILL2' : 'MTL_SKILL3', n: 1 });
-  if (rnd() < .06 + (en.elite ? .3 : 0)) G.drop(en.x - 20, en.y, { stack: pick(['med1', 'med1', 'regen', 'ap_supply_lt_60', 'med2']), n: 1 });
+  if (rnd() < .07 + (en.elite ? .3 : 0) + (en.boss ? 1 : 0)) G.drop(en.x - 20, en.y, { stack: G.randDrug(en.boss ? 2 : en.elite ? 1 : 0), n: en.boss ? 3 : 1 });
   if (rnd() < (en.boss ? 1 : en.elite ? .2 : .03)) G.drop(en.x + 20, en.y, { stack: en.lv < 15 ? 'sprite_exp_card_t1' : en.lv < 30 ? 'sprite_exp_card_t2' : 'sprite_exp_card_t3', n: en.boss ? 3 : 1 });
   if (en.boss && rnd() < .5) G.drop(en.x, en.y + 30, { stack: 'mod_unlock_token', n: 1 });
   // 地區首領特產（高階素材）
@@ -670,7 +672,7 @@ G.openChest = i => {
   G.S.chests[i] = Date.now(); const x = (c.x + .5) * TILE, y = (c.y + .5) * TILE, Z = ZONES[c.z];
   G.drop(x, y + 30, { gold: Math.round((20 + c.lv * 8) * (c.rare ? 3 : 1) * (1 + G.st.gold / 100)) });
   for (let k = 0; k < (c.rare ? 4 : 2); k++) G.drop(x + (rnd() - .5) * 80, y + 40 + rnd() * 30, { stack: pick(Z.mat), n: 1 + Math.floor(rnd() * 2) });
-  G.drop(x - 40, y + 40, { stack: pick(['med1', 'med1', 'regen', 'cage', 'cage', 'feed', 'ap_supply_lt_60', 'seed_rice', 'seed_pepper', 'seed_mushroom', 'seed_flax']), n: 1 + Math.floor(rnd() * 2) });
+  G.drop(x - 40, y + 40, { stack: rnd() < .5 ? G.randDrug(1) : pick(['cage', 'cage', 'feed', 'seed_rice', 'seed_pepper', 'seed_mushroom', 'seed_flax']), n: 1 + Math.floor(rnd() * 2) });
   if (rnd() < (c.rare ? 1 : .45)) G.drop(x + 40, y + 40, { item: G.makeItem(c.lv + 1, c.rare ? 2 + (rnd() < .25 ? 1 : 0) + (rnd() < .04 ? 1 : 0) : (rnd() < .4 ? 2 : 1)) });
   if (c.rare && rnd() < .5) G.drop(x, y + 60, { stack: pick(['MTL_ASC_DI', 'mod_unlock_token', 'DIAMOND_SHD', 'shard', 'cage2']), n: 1 });
   G.sfx('loot'); G.msg(c.rare ? '打開了稀有補給箱！' : '打開了補給箱', c.rare ? '#ffb52e' : '#7fd4ff');
