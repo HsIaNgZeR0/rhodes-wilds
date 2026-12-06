@@ -145,7 +145,7 @@ function actor(entity, slot, player = false) {
   const [x, y] = coord(entity.x, entity.y), on = visible(x, y, 150);
   if (!slot) { if (on) { ellipse(x, y, 13 * zoom, 5 * zoom, '#13202966'); label('載入中', x, y - 25 * zoom, '#9aaab8', 10); } return; }
   slot.cull = !on; if (!on) return;
-  slot.face = Math.cos(entity.ang || 0) >= 0 ? 1 : -1;
+  slot.face = player ? (entity.face || 1) : Math.cos(entity.ang || 0) >= 0 ? 1 : -1;
   if (entity.E?.flip) slot.face *= -1;
   const scale = zoom * slot.pixelToWorld, r = slot.rect();
   ellipse(x, y + 3 * zoom, (entity.r || 22) * zoom * .8, 7 * zoom, '#0a151855');

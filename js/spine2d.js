@@ -1,3 +1,4 @@
+import { spriteLayout } from './player-view.js';
 // Spine 角色渲染：所有角色畫進同一張離屏 WebGL 圖集，再由 2D 畫布 drawImage 取用各自格子。
 export const CELL = 128, SIZE = 1024, COLS = SIZE / CELL, FOOT = 16;
 
@@ -45,7 +46,8 @@ export class SpineAtlas {
             const data = bin.readSkeletonData(am.get(file + '.skel'));
             const sk = new spine.Skeleton(data); sk.setToSetupPose(); sk.updateWorldTransform();
             const off = new spine.Vector2(), size = new spine.Vector2(); sk.getBounds(off, size, []);
-            return { data, w: size.x, h: size.y, cx: off.x + size.x / 2, bottom: off.y };
+            const root = sk.findBone('root'), head = sk.findBone('F_Head');
+            return { data, w: size.x, h: size.y, cx: off.x + size.x / 2, bottom: off.y, rootX: root?.worldX || 0, rootY: root?.worldY || 0, bodyHeight: head && root ? (head.worldY - root.worldY) * 1.85 : size.y };
           }).then(res, rej);
         } else if (am.hasErrors() || performance.now() - t0 > 45000) rej(new Error('模型載入失敗 ' + file));
         else setTimeout(wait, 30);
@@ -68,8 +70,8 @@ export class SpineAtlas {
     const names = info.data.animations.map(a => a.name);
     const find = (...c) => { for (const n of c) { const hit = names.find(x => x === n) || names.find(x => x.startsWith(n)); if (hit) return hit; } return null; };
     const fit = (opt.fit || 250) * .8;
-    const scale = Math.min(Math.min(fit, CELL - FOOT - 10) / Math.max(60, info.h), (CELL - 20) / Math.max(60, info.w));
-    const slot = { sk, st, idx, scale, face: 1, cur: '', visible: true, names, find, tint: null, cx: info.cx, bottom: info.bottom, pixelToWorld: fit / Math.min(fit, CELL - FOOT - 10) };
+    const layout = spriteLayout(info, fit, opt.anchorRoot, CELL, FOOT), { scale } = layout;
+    const slot = { sk, st, idx, scale, face: 1, cur: '', visible: true, names, find, tint: null, ...layout };
     sk.scaleX = sk.scaleY = scale;
     this.slots.push(slot);
     this.drawn = false;
@@ -86,7 +88,7 @@ export class SpineAtlas {
     slot.dispose = () => { const i = this.slots.indexOf(slot); if (i < 0) return; this.slots.splice(i, 1); this.free.push(idx); };
     // 座標隨快照一起發布，避免非同步快照期間套到另一個角色的格子。
     slot.rect = () => this.rectangles.get(slot) || { x: 0, y: 0, w: CELL, h: CELL, valid: false };
-    slot.foot = FOOT; slot.cell = CELL;
+    slot.foot = layout.foot; slot.cell = CELL;
     slot.play(opt.anim || ['Idle', 'Relax', 'Default']);
     return slot;
     });
@@ -115,7 +117,7 @@ export class SpineAtlas {
       s.st.apply(s.sk);
       s.sk.scaleX = s.scale * s.face; s.sk.scaleY = s.scale;
       s.sk.x = x0 + CELL / 2 - s.cx * s.scale * s.face;
-      s.sk.y = y0 + FOOT - s.bottom * s.scale;
+      s.sk.y = y0 + s.foot - s.bottom * s.scale;
       if (s.tint) s.sk.color.set(...s.tint); else s.sk.color.set(1, 1, 1, 1);
       s.sk.updateWorldTransform();
       r.begin(); r.drawSkeleton(s.sk, true); r.end();

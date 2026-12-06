@@ -1,3 +1,4 @@
+import { playerFacing } from './player-view.js';
 // 核心：存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈
 import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TREES, KEY_REQ, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS, SLOTS } from './data.js';
 import { genWorld, solid, CAMP, BOSSES, WAYPOINTS, W, H, zoneIndexAt, PLOTS, KITCHEN, PEN, HOME, OUTPOSTS, SAFE_R, inSafe } from './world.js';
@@ -179,8 +180,8 @@ G.refreshStats = () => { const old = G.st; G.st = G.stats(); if (G.P && old) G.P
 G.loadOp = async (id) => {
   const P = G.P; P.battle?.dispose(); P.walk?.dispose(); P.battle = P.walk = null;
   const [b, w] = await Promise.all([
-    G.atlas.create(`assets/op/${id}/`, id, { fit: 138, anim: 'Idle' }),
-    G.atlas.create(`assets/op/${id}/`, 'build_' + id, { fit: 128, anim: 'Move' })]);
+    G.atlas.create(`assets/op/${id}/`, id, { fit: 138, anim: 'Idle', anchorRoot: true }),
+    G.atlas.create(`assets/op/${id}/`, 'build_' + id, { fit: 138, anim: 'Move', anchorRoot: true })]);
   P.battle = b; P.walk = w; w.visible = false;
 };
 G.switchOp = async id => { if (G.S.op === id) return; G.clearActions(); G.S.op = id; G.linkEquip(); G.buffs = []; G.refreshStats(); await G.loadOp(id); G.msg(`切換幹員：${OPS[id].name}`, '#7fd4ff'); };
@@ -309,7 +310,7 @@ G.attack = () => {
   let ang = Math.atan2(my - P.y, mx - P.x);
   const tgt = G.aimTarget(range + (op.proj ? 0 : 40));
   if (tgt) ang = Math.atan2(tgt.y - P.y, tgt.x - P.x);
-  P.ang = ang; P.aimX = Math.cos(ang); P.aimY = Math.sin(ang);
+  P.ang = ang; P.aimX = Math.cos(ang); P.aimY = Math.sin(ang); P.face = playerFacing(P.face, P.aimX, P.aimY);
   P.atkCd = st.interval; P.act = Math.min(.35, st.interval * .6);
   const d = P.battle?.dur('Attack') || .5;
   P.battle?.play('Attack', false, Math.max(1, d / (st.interval * .95)), 'Idle');
@@ -342,7 +343,7 @@ G.dodge = () => {
   const ix = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), iy = (keys.w ? 1 : 0) - (keys.s ? 1 : 0), ax = R.camAxes();
   let dx = ax.rx * ix + ax.fx * iy, dy = ax.ry * ix + ax.fy * iy;
   if (!dx && !dy) { dx = P.aimX; dy = P.aimY; }
-  const l = Math.hypot(dx, dy) || 1; P.dvx = dx / l * 820; P.dvy = dy / l * 820;
+  const l = Math.hypot(dx, dy) || 1; P.dvx = dx / l * 820; P.dvy = dy / l * 820; P.ang = Math.atan2(dy, dx); P.face = playerFacing(P.face, dx, dy);
   P.attackSerial = (P.attackSerial || 0) + 1; P.act = 0; P.evadeAwarded = false;
   P.dodgeT = .22; P.iframe = Math.max(P.iframe, .35); P.dodgeCd = 1.1 * (1 - G.st.dodge / 100); G.sfx('dodge');
 };
@@ -359,7 +360,7 @@ G.cast = i => {
   P.sp -= cost; P.skillCd[i] = 1.5 * (1 - st.cdr / 100);
   const lvM = 1 + (G.skillLevel(i) - 1) * .1;
   const { x: mx, y: my } = R.mouseWorld(mouse.x, mouse.y), ang = Math.atan2(my - P.y, mx - P.x);
-  P.ang = ang;
+  P.ang = ang; P.aimX = Math.cos(ang); P.aimY = Math.sin(ang); P.face = playerFacing(P.face, P.aimX, P.aimY);
   P.battle?.play(i === 1 && P.battle.find('Skill_2') && sk.kind !== 'buff' ? 'Skill_2' : 'Skill', false, 1.4, 'Idle'); P.act = .3;
   G.sfx('skill'); G.fx.push({ k: 'ring', x: P.x, y: P.y, R: 120, t: 0, d: .4, c: '#ffd35a' });
   G.texts.push({ x: P.x, y: P.y - 150, v: sk.name, c: '#ffd35a', t: 0, big: true, label: true });
@@ -754,7 +755,7 @@ G.step = dt => {
     if (P.dodgeT > 0) { P.dodgeT -= dt; moveEnt(P, P.dvx * dt, P.dvy * dt); G.fx.push({ k: 'after', x: P.x, y: P.y, t: 0, d: .2 }); }
     else if (mx || my) {
       const l = Math.hypot(mx, my); const sp = st.move * (P.slowT > 0 ? .55 : 1) * (P.act > 0 ? .45 : mouse.down ? .8 : 1);
-      moveEnt(P, mx / l * sp * dt, my / l * sp * dt); if (P.act <= 0 && !mouse.down) P.ang = Math.atan2(my, mx); P.moving = true;
+      moveEnt(P, mx / l * sp * dt, my / l * sp * dt); if (P.act <= 0 && !mouse.down) { P.ang = Math.atan2(my, mx); P.aimX = mx / l; P.aimY = my / l; P.face = playerFacing(P.face, mx, my); } P.moving = true;
     } else P.moving = false;
     if (mouse.down && !G.ui?.blocking) G.attack();
   }
