@@ -113,8 +113,8 @@ function actor(entity, slot, player = false) {
   const scale = zoom * slot.pixelToWorld, r = slot.rect();
   ellipse(x, y + 3 * zoom, (entity.r || 22) * zoom * .8, 7 * zoom, '#0a151855');
   ctx.save(); if (entity.dead || player && G.P.iframe > 0 && G.P.dodgeT <= 0) ctx.globalAlpha = .5;
-  if (!player && entity.flash > 0 && !entity.dead) ctx.filter = 'brightness(2.2) saturate(.4)';
-  if (r.y >= 0) ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, x - r.w * scale / 2, y - (r.h - slot.foot) * scale, r.w * scale, r.h * scale);
+  if (r.y >= 0) { const dx = x - r.w * scale / 2, dy = y - (r.h - slot.foot) * scale; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale);
+    if (!player && entity.flash > 0 && !entity.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, entity.flash / .12) * .7; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale); } }
   ctx.restore();
 }
 
@@ -145,7 +145,7 @@ R.render = () => {
   ox = (Math.random() - .5) * R.cam.shake; oy = (Math.random() - .5) * R.cam.shake * SQUASH; R.cam.shake *= .86;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#242d30'; ctx.fillRect(0, 0, vw, vh); ctx.imageSmoothingEnabled = true;
   ctx.save(); ctx.translate(ox, oy); ctx.scale(zoom, zoom * SQUASH); ground.draw(ctx, R.cam, vw / zoom, vh / (zoom * SQUASH)); ctx.restore();
-  while (ground.cache.size > 48) ground.cache.delete(ground.cache.keys().next().value);
+  while (ground.cache.size > 96) ground.cache.delete(ground.cache.keys().next().value);
   // 家園地塊與作物保持在地面層，角色可以從前方經過。
   PLOTS.forEach((p, i) => { const [x, y] = coord((p.x + .5) * TILE, (p.y + .5) * TILE), saved = G.S.plots[i]; if (!visible(x, y)) return;
     ellipse(x, y, 26 * zoom, 15 * zoom, '#594c3f');
@@ -171,7 +171,7 @@ R.render = () => {
   for (const p of G.projs) { const [x, y] = coord(p.x, p.y), [gx, gy] = coord(p.x, p.y + 50), sp = Math.hypot(p.vx, p.vy) || 1, L = 46 * zoom, r = Math.max(3, p.r * zoom), c = p.c || '#a5dfff';
     ellipse(gx, gy, r * 1.1, r * .45, '#0a151866');
     const tx = x - p.vx / sp * L, ty = y - p.vy / sp * L * SQUASH, gr = ctx.createLinearGradient(tx, ty, x, y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, c); ctx.strokeStyle = gr; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
-    ctx.save(); ctx.shadowColor = c; ctx.shadowBlur = 10; ellipse(x, y, r, r, c); ctx.restore(); ellipse(x, y, r * .45, r * .45, '#ffffffcc'); }
+    ctx.globalAlpha = .35; ellipse(x, y, r * 1.9, r * 1.9, c); ctx.globalAlpha = 1; ellipse(x, y, r, r, c); ellipse(x, y, r * .45, r * .45, '#ffffffcc'); }
   effects();
   for (const e of G.enemies) if (!e.dead && !e.gone && (e.hp < e.maxHp || e.elite || e.boss || e.aggro)) { const [x, y] = coord(e.x, e.y); if (!visible(x, y)) continue; const top = y - Math.min(145, e.E.fit * .8) * zoom - 10; ctx.fillStyle = '#111a22bb'; ctx.fillRect(x - 25, top, 50, 5); ctx.fillStyle = e.elite || e.boss ? '#dba94a' : '#cf6864'; ctx.fillRect(x - 25, top, 50 * Math.max(0, e.hp / e.maxHp), 5); label(`Lv${e.lv} ${e.E.name}`, x, top - 5, e.elite || e.boss ? '#e7c98d' : '#dce7e8', 10); }
   for (const n of G.npcs || []) { const [x, y] = coord(n.x, n.y); if (!visible(x, y)) continue; label(n.name, x, y - 108 * zoom, '#9dd9e3'); label(n.role, x, y - 92 * zoom, '#b9c8ce', 10); }

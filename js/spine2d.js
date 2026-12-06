@@ -69,7 +69,7 @@ export class SpineAtlas {
     slot.play(opt.anim || ['Idle', 'Relax', 'Default']);
     return slot;
   }
-  update(dt) { this.elapsed = (this.elapsed || 0) + dt; if (this.drawn && this.elapsed < 1 / 30) return; dt = this.elapsed; this.elapsed = 0; this.drawn = true;
+  update(dt) { this.elapsed = (this.elapsed || 0) + dt; const shown = this.slots.reduce((n, s) => n + (s.visible && !s.cull ? 1 : 0), 0); if (this.drawn && this.elapsed < (shown <= 30 ? 1 / 61 : 1 / 30)) return; dt = this.elapsed; this.elapsed = 0; this.drawn = true;
     const gl = this.gl, r = this.renderer;
     const height = Math.ceil(this.next / COLS) * CELL || CELL;
     if (this.canvas.height !== height) { this.canvas.height = height; this.sheet.height = height; }
