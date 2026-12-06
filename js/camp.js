@@ -17,7 +17,7 @@ export const CAMP_NPCS = [
   { id: 'sunbr', name: '古米', role: '營地炊事', ch: 'char_196_sunbr', dx: 2, dy: -5, quote: '把食材交給古米，熱騰騰的料理馬上好！' },
 ];
 
-const DRUGS = ['med1', 'med2', 'regen', 'ap_supply_lt_60', 'rage', 'guard'];
+const DRUGS = Object.keys(CONSUM).filter(k => CONSUM[k].grp && CONSUM[k].price);
 const HUNT = ['cage', 'cage2'];
 const foodGroup = food => food.buff.mf || food.buff.gold || food.buff.move ? 'explore' : food.buff.atk || food.buff.crit || food.buff.critDmg ? 'offense' : 'support';
 const recycleGroup = id => (MATS[id].r || 0) >= 3 ? 'rare' : id.startsWith('MTL_') ? 'industry' : 'farm';
@@ -40,7 +40,7 @@ export const penCost = G => ({ gold: 1500 * (G.S.penCap - 5), mats: { flax: 5 * 
 export function installCamp(G) {
   // 使用既有 penCap 欄位，舊存檔不需增加欄位。
   G.campBuy = (npc, id, n) => {
-    if (!Number.isInteger(n) || n < 1 || n > 10) return '購買數量無效';
+    if (!Number.isInteger(n) || n < 1 || n > 999) return '購買數量無效';
     let price;
     if (npc === 'flower' && DRUGS.includes(id)) price = CONSUM[id].price;
     if (npc === 'shotst' && HUNT.includes(id)) price = CONSUM[id].price;
@@ -122,7 +122,7 @@ export function campAction(G, npc, d) {
 export function campPanel(G, id, head, tab = '') {
   const npc = CAMP_NPCS.find(x => x.id === id); if (!npc) return head('服務站不存在');
   let categories = [];
-  if (id === 'flower') categories = [['heal', '回復藥品'], ['buff', '作戰藥劑']];
+  if (id === 'flower') categories = [['heal', '回復藥品'], ['buff', '作戰藥劑'], ['special', '特殊藥劑']];
   if (['jesica', 'nian', 'beagle'].includes(id)) categories = KINDS;
   if (id === 'jesica') categories = [['buy', '購買裝備'], ['sell', '出售裝備']];
   if (id === 'nian') categories = [['forge', '鍛造'], ['reroll', '重鑄']];
@@ -133,11 +133,11 @@ export function campPanel(G, id, head, tab = '') {
   const nav = categories.length ? `<nav class="camp-tabs" aria-label="服務分類">${categories.map(([key, label]) => `<button data-act="camptab" data-tab="${key}" class="${key === active ? 'on' : ''}">${label}</button>`).join('')}</nav>` : '';
   const img = k => G.ui.iconId(k);
   const supply = ids => ids.map(key => { const c = CONSUM[key] || MATS[key], crop = key.startsWith('seed_') ? CROPS[key.slice(5)] : null, price = crop?.price || c.price;
-    return card(img(key), c.name, `${esc(c.desc || '')}　持有 ${count(G, key)}`, [1, 5, 10].map(n => button('buy', `買 ${n} · ${price * n} 幣`, `data-id="${key}" data-n="${n}"`, G.S.gold >= price * n)).join(''));
+    return card(img(key), c.name, `${esc(c.desc || '')}　持有 ${count(G, key)}`, [1, 5, 10].map(n => button('buy', `買 ${n} · ${price * n} 幣`, `data-id="${key}" data-n="${n}"`, G.S.gold >= price * n)).join('') + `<span class="camp-qty"><input type="number" min="1" max="999" value="20" aria-label="自訂數量">${button('buy', '買', `data-id="${key}" data-custom="1"`, G.S.gold >= price)}</span>` + button('buy', `最大 ×${Math.min(999, Math.floor(G.S.gold / price))}`, `data-id="${key}" data-n="${Math.max(1, Math.min(999, Math.floor(G.S.gold / price)))}"`, G.S.gold >= price));
   }).join('');
   let body = '';
   if (id === 'kalts') body = card(img('med1'), '免費營地治療', `生命 ${Math.ceil(G.P.hp)} / ${G.st.maxHp}　技力 ${Math.floor(G.P.sp)} / 100`, button('heal', '恢復生命與技力', '', !G.P.dead && (G.P.hp < G.st.maxHp || G.P.sp < 100))) + '<p class="camp-note">技能升級與精英化請使用右上角「技能」。</p>';
-  if (id === 'flower') body = supply(active === 'buff' ? ['rage', 'guard'] : DRUGS.slice(0, 4));
+  if (id === 'flower') body = supply(DRUGS.filter(k => CONSUM[k].grp === active).sort((a, b) => CONSUM[a].price - CONSUM[b].price));
   if (id === 'shotst') body = supply(HUNT) + '<p class="camp-note">按 G 捕捉附近狩獵物。大型生物需要高級捕獵籠，生命越低越容易成功。</p>';
   if (id === 'finlpp') body = supply(Object.keys(CROPS).map(k => 'seed_' + k));
   if (id === 'snakek') {

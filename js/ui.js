@@ -296,7 +296,8 @@ modal.addEventListener('click', e => {
   const it = S.bag.find(x => x.uid === sel) || Object.values(S.equip).find(x => x?.uid === sel);
   switch (d.act) {
     case 'camptab': UI.campTab = d.tab; UI.campFeedback = ''; break;
-    case 'camp': { const message = campAction(G, UI.cur?.slice(4), d); UI.campFeedback = message || '已完成'; G.sfx(message ? 'hurt' : 'loot'); G.save(); break; }
+    case 'camp': { if (d.custom) { const v = Math.floor(+t.parentElement.querySelector('input')?.value || 0); d.n = String(Math.max(1, Math.min(999, v || 1))); }
+      const message = campAction(G, UI.cur?.slice(4), d); UI.campFeedback = message || '已完成'; G.sfx(message ? 'hurt' : 'loot'); G.save(); break; }
     case 'close': return UI.close();
     case 'openop': { const r = G.openOutpost(d.id); if (r === 'poor') { G.msg('素材或龍門幣不足', '#ff6a55'); break; } return UI.close(); }
     case 'htab': UI.htab = d.t; break;

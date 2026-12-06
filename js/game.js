@@ -42,7 +42,7 @@ G.stats = () => {
   }
   for (const n of TREES[S.op].nodes) { const r = G.talentRank(n.id); if (r) for (const [k, v] of Object.entries(n.s)) a[k] = (a[k] || 0) + v * r; }
   let atkB = 0, aspdB = 0, defB = 0, resB = 0, moveB = 0;
-  for (const b of G.buffs) { atkB += b.atk || 0; aspdB += b.aspd || 0; defB += b.def || 0; resB += b.res || 0; moveB += b.move || 0; for (const k of ['hpp', 'crit', 'critDmg', 'mf', 'gold', 'sp', 'regen', 'physP', 'artsP', 'physPen', 'artsPen', 'dr', 'cdr', 'healIn']) a[k] += b[k] || 0; }
+  for (const b of G.buffs) { atkB += b.atk || 0; aspdB += b.aspd || 0; defB += b.def || 0; resB += b.res || 0; moveB += b.move || 0; for (const k of ['hpp', 'crit', 'critDmg', 'mf', 'gold', 'sp', 'regen', 'physP', 'artsP', 'physPen', 'artsPen', 'dr', 'cdr', 'healIn', 'leech']) a[k] += b[k] || 0; }
   if (leg.has('echo') && G.P?.echoUntil > G.t) aspdB += .5;
   const st = {
     maxHp: Math.round(((520 + lv * 58 + e * 450) * m.hp + a.hp) * (1 + a.hpp / 100)),
@@ -366,6 +366,10 @@ G.usePotion = id => {
   if (c.sp) P.sp = Math.min(100, P.sp + c.sp);
   if (c.buff) { G.buffs.push({ id, name: c.name, until: G.t + c.dur, ...c.buff }); G.refreshStats(); }
   if (c.xp) G.gainXp(c.xp);
+  if (c.iframe) P.iframe = Math.max(P.iframe, c.iframe);
+  if (c.cleanse) { P.slowT = 0; P.stun = 0; }
+  if (c.resetCd) { P.skillCd = P.skillCd.map(() => 0); P.dodgeCd = 0; }
+  if (c.nova) { const n = c.nova; G.fx.push({ k: 'ring', x: P.x, y: P.y, R: n.R, t: 0, d: .4, c: c.c || '#ff8a3a' }); G.shake(6); for (const e of G.enemies) if (!e.dead && !e.E?.animal && dist(e, P) < n.R + e.r) G.dealToEnemy(e, G.st.atk * n.mult, n.type, { stun: n.stun, freeze: n.freeze, kb: 260 }); }
   if (c.food) G.eatFood(id);
   G.fx.push({ k: 'ring', x: P.x, y: P.y, R: 70, t: 0, d: .35, c: c.c || '#6dff8f' });
 };
