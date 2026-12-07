@@ -1,3 +1,4 @@
+import { HERBS, HERB_REGROW } from './brewing.js';
 // 等角斜視（Isometric）：地面為 2:1 菱形格，世界 x 往右下、y 往左下；人物與細物件直立，建築畫成可見兩個側面＋屋頂。
 // 場景與 UI 全部由 Canvas 2D 繪製，WebGL 僅用於官方 Spine 骨架圖集。
 import { TILE, RAR, MATS, CROPS, IC } from './data.js';
@@ -293,6 +294,17 @@ R.render = () => {
   for (const n of G.npcs || []) addActor(n, n.sk);
   for (const pet of G.petEnts || []) addActor(pet, pet.sk);
   addActor(P, P.walk?.visible ? P.walk : P.battle, true);
+  const herbNow = Date.now();
+  for (const h of G.herbPatches || []) {
+    const last = G.S.harvestedHerbs?.[h.key] || 0; if (last && herbNow - last < HERB_REGROW) continue;
+    const [x,y] = coord(h.x,h.y); if (!visible(x,y,70)) continue;
+    queue.push({ y: h.x + h.y, draw: () => {
+      ellipse(x,y,12*zoom,5*zoom,'#172b2955'); ctx.strokeStyle=HERBS[h.id].c;ctx.lineWidth=3*zoom;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-20*zoom);ctx.moveTo(x,y-7*zoom);ctx.lineTo(x-9*zoom,y-15*zoom);ctx.moveTo(x,y-11*zoom);ctx.lineTo(x+9*zoom,y-20*zoom);ctx.stroke();
+      ellipse(x,y-23*zoom,5*zoom,4*zoom,HERBS[h.id].c);
+      if (Math.hypot(h.x-P.x,h.y-P.y)<105) label(HERBS[h.id].name+' · F 採集',x,y-34*zoom,'#a9ecc7',11);
+    } });
+  }
   G.world.chests.forEach((c, i) => { const [x, y] = coord((c.x + .5) * TILE, (c.y + .5) * TILE); if (!visible(x, y, 40)) return; queue.push({ y: (c.x + c.y + 1) * TILE, draw: () => { const open = G.chestOpen(i); ctx.fillStyle = open ? '#514f43' : c.rare ? '#a98449' : '#566d73'; ctx.fillRect(x - 20 * zoom, y - 23 * zoom, 40 * zoom, 24 * zoom); ctx.fillStyle = '#adb6a3'; ctx.fillRect(x - 22 * zoom, y - (open ? 32 : 26) * zoom, 44 * zoom, 6 * zoom); if (!open && c.rare) label('稀有補給', x, y - 36 * zoom, '#e9c879', 10); } }); });
   for (const d of G.drops) { const [x, y] = coord(d.x, d.y); if (!visible(x, y, 80)) continue; queue.push({ y: d.x + d.y, draw: () => { if (d.gold) { ellipse(x, y - 6, 7 * zoom, 5 * zoom, '#ddba55'); } else { const id = d.stack; if (id) icon(id, x, y - 12 + d.z * .35, 26 * zoom); else if (d.item) { const im = image(G.ui.iconOf(G.base(d.item), d.item)); if (im.complete && im.naturalWidth) ctx.drawImage(im, x - 16, y - 30, 32, 32); label(d.item.name, x, y - 38, RAR[d.item.rar].c, 10); } } } }); }
   mark('tele'); queue.sort((a, b) => a.y - b.y); for (const item of queue) item.draw(); mark('queue');

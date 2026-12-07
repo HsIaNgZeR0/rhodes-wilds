@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import vm from 'node:vm';
 import { playerFacing, spriteLayout } from '../js/player-view.js';
-assert.equal(playerFacing(-1,0,-1),-1);assert.equal(playerFacing(-1,1e-12,1),-1);assert.equal(playerFacing(1,-1e-12,-1),1);assert.equal(playerFacing(-1,1,1),1);assert.equal(playerFacing(1,-1,1),-1);
+// 最新等角視角：左右取決於世界 x−y；畫面垂直方向為 x=y。
+assert.equal(playerFacing(-1,1,1),-1);assert.equal(playerFacing(1,-1,-1),1);assert.equal(playerFacing(-1,0,-1),1);assert.equal(playerFacing(1,-1,0),-1);assert.equal(playerFacing(-1,1+1e-12,1),-1);
 const context={console};vm.createContext(context);vm.runInContext(fs.readFileSync(new URL('../vendor/spine-webgl-3.8.js',import.meta.url),'utf8'),context);const sp=context.spine;
 for(const id of ['char_002_amiya','char_010_chen','char_102_texas','char_263_skadi']){
  const heights=[];

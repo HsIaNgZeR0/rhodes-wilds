@@ -1,3 +1,4 @@
+import { REAGENTS, BREW_POTIONS, BREW_RECIPES, BREW_CATEGORIES, maxBrew, brewBatch } from './brewing.js';
 // 營地服務：各站分工，右上功能列仍是背包、技能、委託等系統的唯一入口。
 import { MATS, CONSUM, CROPS, FOODS, SLOTS, SLOT_NAME, RAR, IC, SELL } from './data.js';
 // 裝備部位（信物兩欄合併成一類）
@@ -6,7 +7,7 @@ import { CAMP } from './world.js';
 
 export const CAMP_NPCS = [
   { id: 'kalts', name: '凱爾希', role: '醫療站', ch: 'char_003_kalts', dx: -3, dy: 2, quote: '先處理傷勢，再考慮下一次行動。' },
-  { id: 'flower', name: '調香師', role: '藥品商店', ch: 'char_181_flower', dx: 5, dy: -2, quote: '隨身帶好藥品，路上才安心。' },
+  { id: 'flower', name: '調香師', role: '藥品與草藥釀造', ch: 'char_181_flower', dx: 5, dy: -2, quote: '隨身帶好藥品，路上才安心。' },
   { id: 'jesica', name: '傑西卡', role: '裝備軍需', ch: 'char_235_jesica', dx: -5, dy: -1, quote: '裝備已經整理好了，請慢慢挑選。' },
   { id: 'nian', name: '年', role: '裝備鍛造與重鑄', ch: 'char_2014_nian', dx: 3, dy: 1, quote: '帶上材料，我給你打件趁手的。' },
   { id: 'angel', name: '安潔莉娜', role: '素材回收', ch: 'char_103_angel', dx: 1, dy: 4, quote: '多餘的物資交給我，替你換成旅費。' },
@@ -24,7 +25,7 @@ const recycleGroup = id => (MATS[id].r || 0) >= 3 ? 'rare' : id.startsWith('MTL_
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const count = (G, id) => G.S.stack[id] || 0;
 const owned = G => [...G.S.bag, ...Object.values(G.S.equip).filter(Boolean)];
-const recoverable = id => MATS[id] && !/^(seed_|MTL_ASC_|MTL_SKILL|mod_)/.test(id) && id !== 'DIAMOND_SHD';
+const recoverable = id => MATS[id] && !MATS[id].brewing && !/^(seed_|MTL_ASC_|MTL_SKILL|mod_)/.test(id) && id !== 'DIAMOND_SHD';
 const button = (action, label, data = '', enabled = true) => `<button data-act="camp" data-service="${action}" ${data} ${enabled ? '' : 'disabled'}>${label}</button>`;
 const card = (image, title, desc, actions, extra = '') => `<article class="camp-card">${image ? `<img class="camp-icon" src="${image}" alt="">` : ''}<div class="camp-copy"><b>${esc(title)}</b><small>${desc}</small>${extra}</div><div class="camp-actions">${actions}</div></article>`;
 const costHtml = (G, gold, mats = {}) => `<div class="camp-cost"><span class="${G.S.gold >= gold ? '' : 'no'}">${gold} 龍門幣</span>${Object.entries(mats).map(([id, n]) => `<span class="${count(G, id) >= n ? '' : 'no'}">${esc(MATS[id]?.name || id)} ${count(G, id)}/${n}</span>`).join('')}</div>`;
@@ -43,6 +44,7 @@ export function installCamp(G) {
     if (!Number.isInteger(n) || n < 1 || n > 999) return '購買數量無效';
     let price;
     if (npc === 'flower' && DRUGS.includes(id)) price = CONSUM[id].price;
+    if (npc === 'flower' && REAGENTS[id]) price = REAGENTS[id].price;
     if (npc === 'shotst' && HUNT.includes(id)) price = CONSUM[id].price;
     if (npc === 'snakek' && id === 'feed') price = CONSUM.feed.price;
     if (npc === 'finlpp' && id.startsWith('seed_') && CROPS[id.slice(5)]) price = CROPS[id.slice(5)].price;
@@ -80,6 +82,7 @@ export function placeCampNpcs(world) {
 export function campAction(G, npc, d) {
   const n = G.npcs.find(x => x.id === npc);
   if (!n || Math.hypot(n.x - G.P.x, n.y - G.P.y) > 180) return '請靠近對應的營地服務站';
+  if (npc === 'flower' && d.service === 'brew') return brewBatch(G, d.id, Number(d.n));
   if (d.service === 'buy') return G.campBuy(npc, d.id, Number(d.n));
   if (npc === 'kalts' && d.service === 'heal') {
     if (G.P.dead) return '請先等待重新部署';
@@ -122,7 +125,7 @@ export function campAction(G, npc, d) {
 export function campPanel(G, id, head, tab = '') {
   const npc = CAMP_NPCS.find(x => x.id === id); if (!npc) return head('服務站不存在');
   let categories = [];
-  if (id === 'flower') categories = [['heal', '回復藥品'], ['buff', '作戰藥劑'], ['special', '特殊藥劑']];
+  if (id === 'flower') categories = [['heal', '回復藥品'], ['buff', '作戰藥劑'], ['special', '特殊藥劑'], ['brew', '草藥釀造'], ['reagents', '製藥輔料']];
   if (['jesica', 'nian', 'beagle'].includes(id)) categories = KINDS;
   if (id === 'jesica') categories = [['buy', '購買裝備'], ['sell', '出售裝備']];
   if (id === 'nian') categories = [['forge', '鍛造'], ['reroll', '重鑄']];
@@ -138,6 +141,18 @@ export function campPanel(G, id, head, tab = '') {
   let body = '';
   if (id === 'kalts') body = card(img('med1'), '免費營地治療', `生命 ${Math.ceil(G.P.hp)} / ${G.st.maxHp}　技力 ${Math.floor(G.P.sp)} / 100`, button('heal', '恢復生命與技力', '', !G.P.dead && (G.P.hp < G.st.maxHp || G.P.sp < 100))) + '<p class="camp-note">技能升級與精英化請使用右上角「技能」。</p>';
   if (id === 'flower') body = supply(DRUGS.filter(k => CONSUM[k].grp === active).sort((a, b) => CONSUM[a].price - CONSUM[b].price));
+  if (id === 'flower' && active === 'reagents') body = supply(Object.keys(REAGENTS));
+  if (id === 'flower' && active === 'brew') {
+    const category = BREW_CATEGORIES.some(([k]) => k === G.ui.brewTab) ? G.ui.brewTab : 'heal';
+    body = '<p class="camp-note">在野外靠近藥草按 F 採集（小地圖淺綠點）（6 分鐘再生）。每次採集 3 份，地區藥草各自分布；不占裝備背包，可長期囤放。釀藥每批產出 2 瓶，加工產量另列。同類釀製增益互相替換；可與一般藥劑共存。</p>' +
+      '<nav class="camp-tabs brew-tabs" aria-label="釀造分類">' + BREW_CATEGORIES.map(([k, name]) => `<button data-act="brewtab" data-v="${k}" class="${category === k ? 'on' : ''}">${name}</button>`).join('') + '</nav>' +
+      Object.entries(BREW_RECIPES).filter(([,r]) => r.category === category).map(([key,r]) => {
+        const max = maxBrew(G, key), desc = BREW_POTIONS[key]?.desc || '供進階藥物配方使用的半成品。';
+        return card(img(key), r.name, esc(desc) + `<br>每批產出 ${r.out} ${r.category === 'process' ? '份' : '瓶'} · 持有 ${count(G,key)}`,
+          [1,5].map(n => button('brew', `${r.category === 'process' ? '加工' : '釀製'} ×${n} 批`, `data-id="${key}" data-n="${n}"`, max >= n)).join('') + button('brew', `最大 ${max} 批`, `data-id="${key}" data-n="${max}"`, max > 0),
+          costHtml(G,r.gold,r.need) + '<div class="camp-cost">' + Object.keys(r.need).filter(k => MATS[k]?.zone).map(k => esc(MATS[k].desc.split('採集地：')[1] || '')).filter((v,i,a) => a.indexOf(v) === i).join(' · ') + '</div>');
+      }).join('');
+  }
   if (id === 'shotst') body = supply(HUNT) + '<p class="camp-note">按 G 捕捉附近狩獵物。大型生物需要高級捕獵籠，生命越低越容易成功。</p>';
   if (id === 'finlpp') body = supply(Object.keys(CROPS).map(k => 'seed_' + k));
   if (id === 'snakek') {
@@ -146,7 +161,7 @@ export function campPanel(G, id, head, tab = '') {
     body = active === 'expand' ? card('', `獸欄 ${G.S.pets.length} / ${G.S.penCap} 格`, '每次增加 2 格，上限 12 格。', button('expand', G.S.penCap >= 12 ? '已達上限' : '擴建 2 格', '', G.S.penCap < 12 && G.S.gold >= cost.gold && G.has(cost.mats)), G.S.penCap >= 12 ? '' : costHtml(G, cost.gold, cost.mats)) : tip + supply(['feed']);
   }
   if (id === 'sunbr') body = '<p class="camp-note">古米的拿手菜：家園炊事台做不出來的高級料理，效果更強。一般料理請到家園炊事台自己做。</p>' + Object.entries(FOODS).filter(([, food]) => food.chef).map(([key, food]) => card(IC(food.icon), food.name, esc(food.t) + `　持有 ${count(G, key)}`, [1, 5].map(n => button('cook', `烹飪 ×${n}`, `data-id="${key}" data-n="${n}"`, G.has(Object.fromEntries(Object.entries(food.need).map(([k, v]) => [k, v * n]))))).join(''), costHtml(G, 0, food.need))).join('');
-  if (id === 'angel') body = Object.keys(G.S.stack).filter(k => count(G, k) > 0 && recoverable(k) && recycleGroup(k) === active).sort((a, b) => (MATS[a].r || 0) - (MATS[b].r || 0) || a.localeCompare(b)).map(k => card(img(k), MATS[k].name, `持有 ${count(G, k)}　單價 ${SELL(k)} 龍門幣`, [1, 10].map(n => button('recycle', `回收 ×${n}`, `data-id="${k}" data-n="${n}"`, count(G, k) >= n)).join(''))).join('') || '<p class="camp-empty">此分類沒有可回收素材。芯片、技巧概要、模組材料與合成玉不列入回收。</p>';
+  if (id === 'angel') body = Object.keys(G.S.stack).filter(k => count(G, k) > 0 && recoverable(k) && recycleGroup(k) === active).sort((a, b) => (MATS[a].r || 0) - (MATS[b].r || 0) || a.localeCompare(b)).map(k => card(img(k), MATS[k].name, `持有 ${count(G, k)}　單價 ${SELL(k)} 龍門幣`, [1, 10].map(n => button('recycle', `回收 ×${n}`, `data-id="${k}" data-n="${n}"`, count(G, k) >= n)).join(''))).join('') || '<p class="camp-empty">此分類沒有可回收素材。藥草與製藥素材、芯片、技巧概要、模組材料與合成玉不列入回收。</p>';
   if (id === 'nian' && active !== 'reroll') body = KINDS.map(([slot, name]) => { const c = forgeCost(G, slot); return card('', name, `打造 Lv ${G.S.lv} 稀有裝備；底材與詞條隨機。`, button('forge', '鍛造', `data-slot="${slot}"`, G.S.gold >= c.gold && G.has(c.mats) && G.S.bag.length < G.BAG_MAX), costHtml(G, c.gold, c.mats)); }).join('');
   if (id === 'jesica' && active !== 'sell') {
     if (!G.campStock || G.campStockLv !== G.S.lv || G.t - G.campStockT >= 300) {

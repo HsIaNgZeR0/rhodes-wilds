@@ -121,7 +121,7 @@ UI.tick = (dt = 1 / 60) => {
   setHudHtml('#log', G.msgs.filter(m => G.t - m.t < 4).map(m => `<div style="color:${m.c};opacity:${Math.min(1, 4 - (G.t - m.t))}">${esc(m.text)}</div>`).join(''));
   // 提示
   const n = G.nearNpc(); $('#prompt').style.display = P.dead ? 'block' : 'none';
-  if (!P.dead && !UI.cur && (G._hintT = (G._hintT || 0) + 1) % 3 === 0) { const ci = G.world.chests.findIndex((c, i) => Math.hypot((c.x + .5) * 64 - P.x, (c.y + .5) * 64 - P.y) < 110 && !G.chestOpen(i)); UI._hint = n ? `<small>按 F 與${n.name}對話</small>` : ci >= 0 ? `<small>按 F 打開${G.world.chests[ci].rare ? '稀有' : ''}補給箱</small>` : G.homeSpot() ? '<small>按 F 打開家園（農田／炊事台／獸欄）</small>' : ''; }
+  if (!P.dead && !UI.cur && (G._hintT = (G._hintT || 0) + 1) % 3 === 0) { const herb = G.nearHerb?.(); const ci = G.world.chests.findIndex((c, i) => Math.hypot((c.x + .5) * 64 - P.x, (c.y + .5) * 64 - P.y) < 110 && !G.chestOpen(i)); UI._hint = n ? `<small>按 F 與${n.name}對話</small>` : herb ? `<small>按 F 採集藥草（帶回調香師釀藥）</small>` : ci >= 0 ? `<small>按 F 打開${G.world.chests[ci].rare ? '稀有' : ''}補給箱</small>` : G.homeSpot() ? '<small>按 F 打開家園（農田／炊事台／獸欄）</small>' : ''; }
   if (!P.dead && UI._hint && !UI.cur) { $('#prompt').style.display = 'block'; setHudHtml('#prompt', UI._hint); }
   if (P.dead) setHudHtml('#prompt', `<div class="dead">作戰失敗</div><small>${Math.ceil(P.dead)} 秒後於營地重新部署</small>`);
   UI.blocking = !!UI.cur;
@@ -156,7 +156,7 @@ UI.rerender = rerender;
 let sel = null, shopMode = false;
 function render() {
   const n = UI.cur; let h = '';
-  const pageKey = [n, UI.bagPage, UI.htab, UI.campTab, UI.helpPage].join(':');
+  const pageKey = [n, UI.bagPage, UI.htab, UI.campTab, UI.brewTab, UI.helpPage].join(':');
   const scrollTop = UI._pageKey === pageKey ? modal.querySelector('.p-body')?.scrollTop || 0 : 0;
   UI._pageKey = pageKey;
   const head = (t, sub = '') => `<header class="p-head"><div><h2 id="panel-title">${t}</h2>${sub ? `<small>${sub}</small>` : ''}</div><button class="x" data-act="close" aria-label="關閉面板">✕</button></header><div class="p-body">`;
@@ -209,13 +209,13 @@ function bagPanel(n, head) {
   const bf = UI.bagF || 'all', shown = eqShown(S.bag), bagTabs = eqTabs(S.bag);
   const bag = shown.map(it => `<div class="cell r${it.rar} ${sel === it.uid ? 'sel' : ''}" data-item="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}${!G.eqOf(it) || G.itemScore(it) > G.itemScore(G.eqOf(it)) ? '<i class="up">▲</i>' : ''}</div>`).join('') + (bf === 'all' ? Array(Math.max(0, G.BAG_MAX - S.bag.length)).fill('<div class="cell empty"></div>').join('') : '');
   // 素材與消耗品分類與排序
-  const stCat = k => { const c = CONSUM[k]; if (c?.grp) return c.grp; if (c?.food || FOODS[k]) return 'food'; if (c?.xp) return 'xp'; if (c?.cage || k === 'feed') return 'hunt'; if (k.startsWith('seed_') || CROPS[k]) return 'farm'; return 'mat'; };
-  const CAT_ORDER = ['heal', 'buff', 'special', 'food', 'hunt', 'farm', 'xp', 'mat'];
+  const stCat = k => { const c = CONSUM[k]; if (c?.grp) return c.grp; if (c?.food || FOODS[k]) return 'food'; if (c?.xp) return 'xp'; if (c?.cage || k === 'feed') return 'hunt'; if (MATS[k]?.brewing) return 'herb'; if (k.startsWith('seed_') || CROPS[k]) return 'farm'; return 'mat'; };
+  const CAT_ORDER = ['heal', 'buff', 'special', 'food', 'hunt', 'farm', 'xp', 'herb', 'mat'];
   const sf = UI.stF || 'all', ss = UI.stSort || 'def', own = Object.entries(S.stack).filter(([k, v]) => v > 0);
   const val = k => CONSUM[k]?.price || (MATS[k]?.r ?? 0) * 100 + 1;
   const nameOf = k => (CONSUM[k] || MATS[k] || CROPS[k] || FOODS[k])?.name || k;
   const ssort = { def: (a, b) => CAT_ORDER.indexOf(stCat(a[0])) - CAT_ORDER.indexOf(stCat(b[0])) || val(a[0]) - val(b[0]), n: (a, b) => b[1] - a[1], val: (a, b) => val(b[0]) - val(a[0]), name: (a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]), 'zh-Hant') }[ss];
-  const stTabs = tabRow('stf', sf, [['all', '全部'], ['heal', '回復'], ['buff', '作戰'], ['special', '特殊'], ['food', '料理'], ['hunt', '狩獵'], ['farm', '種植'], ['xp', '經驗'], ['mat', '素材']], v => v === 'all' ? own.length : own.filter(([k]) => stCat(k) === v).length)
+  const stTabs = tabRow('stf', sf, [['all', '全部'], ['heal', '回復'], ['buff', '作戰'], ['special', '特殊'], ['food', '料理'], ['hunt', '狩獵'], ['farm', '種植'], ['xp', '經驗'], ['herb', '藥草與製藥'], ['mat', '素材']], v => v === 'all' ? own.length : own.filter(([k]) => stCat(k) === v).length)
     + sortRow('stack', ss, [['def', '依分類'], ['n', '數量'], ['val', '價值'], ['name', '名稱']]);
   const stacks = own.filter(([k]) => sf === 'all' || stCat(k) === sf).sort(ssort).map(([k, v]) => `<div class="cell st" data-stack="${k}" data-tip="stack:${k}"><img src="${iconId(k)}"><span class="n">${v}</span></div>`).join('');
   let side = '';
@@ -296,7 +296,7 @@ function helpPanel(head) {
   <p><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd> 技能（消耗技力，技力會自動回復、攻擊命中也會回復）　<kbd>1–4</kbd> 腰包藥品</p>
   <p><b>固定 43° 斜俯視</b>，角色直立、前後分層。滑鼠游標瞄準，<kbd>滾輪</kbd>以游標為中心縮放，<kbd>Home</kbd>回到玩家；WASD 依畫面方向移動。</p><p><kbd>F</kbd> 對話／開補給箱／家園　<kbd>G</kbd> 捕獵籠（大型狩獵物自動用高級籠）　<kbd>I</kbd> 背包　<kbd>T</kbd> 天賦　<kbd>K</kbd> 技能　<kbd>O</kbd> 幹員　<kbd>M</kbd> 地圖　<kbd>J</kbd> 委託　<kbd>Esc</kbd> 關閉</p></div>
   <div><h3>戰鬥節奏</h3><p>普攻依序為三段連擊，第三段傷害提高、近戰斬擊加寬，遠程可穿透一名敵人。連擊中斷一段時間後重置。翻滾可取消尚未出手的普攻。</p><p>在危險命中前的瞬間翻滾，觸發「精準閃避」：技力 +8，縮短本次翻滾冷卻，3 秒內下一次普攻傷害 +50%。同一次翻滾只獎勵一次。</p><p>紅色扇形與瞄準線會鎖定出手方向；走出範圍、繞到背後，或在敵人出手後的「硬直」反攻。術師與炮手會轟擊鎖定地點。連擊終段、技能與反擊能快速累積敵人血條下的藍色破勢條；破勢會打斷敵人，並使其 2.4 秒內承受傷害 +35%。首領的硬直較短。</p></div>
-  <div><h3>玩法</h3><p>從營地出發，往東穿越三個區域：龍門外環荒野 → 切城廢墟 → 烏薩斯凍原，越往東越強；凍原南方的關口通往維多利亞 → 卡西米爾 → 伊比利亞 → 大炎，越往西越強。各地區有自己的特產素材、敵人與可捕捉生物。擊敗敵人可獲得經驗、龍門幣、素材與裝備（普通／精良／稀有／史詩／傳說）。金色名牌的是精英敵人，掉落更好的東西。</p>
+  <div><h3>玩法</h3><p>採集與釀藥：小地圖的淺綠色點為藥草。靠近後按 F 採集，每處獲得 3 份、6 分鐘再生。七地區各有兩種專屬藥草，可長期堆疊囤放；回營地找調香師，在「草藥釀造」加工半成品、釀製 20 種藥物，或在「製藥輔料」購買藥瓶與淨化水等。配方可批量製作，同類釀製增益互相替換。</p><p>從營地出發，往東穿越三個區域：龍門外環荒野 → 切城廢墟 → 烏薩斯凍原，越往東越強；凍原南方的關口通往維多利亞 → 卡西米爾 → 伊比利亞 → 大炎，越往西越強。各地區有自己的特產素材、敵人與可捕捉生物。擊敗敵人可獲得經驗、龍門幣、素材與裝備（普通／精良／稀有／史詩／傳說）。金色名牌的是精英敵人，掉落更好的東西。</p>
   <p>等級 20、40 需要精英化才能繼續升級，精英化也會解鎖新技能。裝備向傑西卡購買、由年鍛造或重鑄、向米格魯升級，最高 +15。</p>
   <p>傷害分為<b style="color:#fff">物理</b>（受防禦減免）和<b style="color:#c79bff">法術</b>（受法抗百分比減免），和本家一樣。</p></div>
   <div class="p-foot"><label>音量 <input type="range" min="0" max="1" step=".1" value="${G.vol ?? 1}" data-vol></label><button data-act="save">存檔</button><button data-act="reset" class="warn">刪除存檔重來</button></div></div>`;
@@ -352,6 +352,7 @@ modal.addEventListener('click', e => {
   if (d.belt !== undefined) { UI.beltSel = +d.belt; return rerender(); }
   const it = S.bag.find(x => x.uid === sel) || Object.values(S.equip).find(x => x?.uid === sel);
   switch (d.act) {
+    case 'brewtab': UI.brewTab = d.v; break;
     case 'bagpage': UI.bagPage = d.v; break;
     case 'helppage': UI.helpPage = d.v; break;
     case 'camptab': UI.campTab = d.tab; UI.campFeedback = ''; break;

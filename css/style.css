@@ -346,3 +346,5 @@ body.touch button,body.touch .slot,body.touch [data-a]{min-height:32px}
 .tpdialog div{display:flex;gap:10px;justify-content:center}.tpdialog button{min-width:96px;padding:8px 14px}
 .maplegend{display:flex;flex-direction:column;gap:8px;font-size:13px;color:#c9d2d8}.maplegend span{display:flex;align-items:center;gap:8px}
 .maplegend i{width:12px;height:12px;display:inline-block}.lg-wp{background:#3fa9d6;transform:rotate(45deg);outline:2px solid #e9fbff}.lg-op{background:#6dd58f;clip-path:polygon(50% 0,100% 100%,0 100%)}.lg-off{border:2px solid #8a979b;transform:rotate(45deg)}.lg-boss{border:2px solid #ee7c6c;border-radius:50%}
+/* 釀藥次分類不與服務主分類疊在同一個固定位置。 */
+.brew-tabs{position:static;background:transparent;padding:4px 0 10px;border-bottom:1px solid var(--line)}

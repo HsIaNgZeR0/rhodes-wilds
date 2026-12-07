@@ -1,3 +1,4 @@
+import { HERBS, BREW_POTIONS, HERB_REGROW, createHerbPatches, harvestHerb } from './brewing.js';
 import { playerFacing } from './player-view.js';
 // 核心：存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈
 import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TREES, KEY_REQ, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS, SLOTS } from './data.js';
@@ -16,7 +17,7 @@ const pick = a => a[Math.floor(rnd() * a.length)];
 // ───────── 存檔 ─────────
 function newSave() {
   return { v: 1, op: 'char_002_amiya', lv: 1, xp: 0, elite: 0, gold: 300, bag: [], stash: [], stashCap: 100, equip: {}, stack: { med1: 5, ap_supply_lt_60: 1, cage: 3, seed_rice: 6, seed_licorice: 4, outpost_beacon: 2 }, beaconGift: 1, belt: ['med1', 'ap_supply_lt_60', 'regen', 'rage'],
-    talents: {}, skillLv: {}, wp: { camp: 1 }, plots: [], pets: [], chests: {}, penCap: 6, bounties: [], story: 0, bossKills: {}, kills: 0, pos: { x: (CAMP.x + .5) * TILE, y: (CAMP.y + 2.5) * TILE }, uid: 1, shop: null, shopT: 0, intro: 0 };
+    harvestedHerbs: {}, talents: {}, skillLv: {}, wp: { camp: 1 }, plots: [], pets: [], chests: {}, penCap: 6, bounties: [], story: 0, bossKills: {}, kills: 0, pos: { x: (CAMP.x + .5) * TILE, y: (CAMP.y + 2.5) * TILE }, uid: 1, shop: null, shopT: 0, intro: 0 };
 }
 G.load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) { if (!s.beaconGift) { s.beaconGift = 1; s.stack.outpost_beacon = (s.stack.outpost_beacon || 0) + 2; } return Object.assign(newSave(), s); } } catch (e) { } return newSave(); };
 G.save = () => { if (!G.S) return; G.S.pos = { x: G.P.x, y: G.P.y }; localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); };
@@ -158,7 +159,7 @@ const canvas = document.getElementById('game');
 
 G.init = async () => {
   G.S = G.load(); G.linkEquip(); G.migrateItems();
-  G.world = genWorld();
+  G.world = genWorld(); G.herbPatches = createHerbPatches(G.world,zoneIndexAt);
   R.init(G); G.R = R;
   G.P = { x: G.S.pos.x, y: G.S.pos.y, r: 22, hp: 1, sp: 30, face: 1, atkCd: 0, dodgeCd: 0, dodgeT: 0, iframe: 0, stun: 0, dead: 0, undyingCd: 0, skillCd: [0, 0, 0], potCd: {}, hot: null, aimX: 1, aimY: 0, act: 0 };
   if (solid(G.world, G.P.x, G.P.y)) { G.P.x = (CAMP.x + .5) * TILE; G.P.y = (CAMP.y + 2.5) * TILE; }
@@ -393,10 +394,11 @@ G.usePotion = id => {
   if (c.cage) { G.capture(c.cage); return; }
   G.S.stack[id]--; const pm = 1 + G.st.potion / 100;
   P.potCd[id] = (c.cd || 1) * (1 - G.st.potion / 100 * .75);
+  if (c.brewGroup) for (const [key,potion] of Object.entries(BREW_POTIONS)) if (potion.brewGroup === c.brewGroup) P.potCd[key] = Math.max(P.potCd[key] || 0, P.potCd[id]);
   if (c.heal) G.heal(G.st.maxHp * c.heal * pm);
   if (c.hot) P.hot = { per: G.st.maxHp * c.hot * pm / c.hotDur, until: G.t + c.hotDur };
   if (c.sp) P.sp = Math.min(100, P.sp + c.sp);
-  if (c.buff) { G.buffs.push({ id, name: c.name, until: G.t + c.dur, ...c.buff }); G.refreshStats(); }
+  if (c.buff) { if (c.brewGroup) G.buffs = G.buffs.filter(b => b.brewGroup !== c.brewGroup); G.buffs.push({ id, name: c.name, until: G.t + c.dur, brewGroup: c.brewGroup, ...c.buff }); G.refreshStats(); }
   if (c.xp) G.gainXp(c.xp);
   if (c.iframe) P.iframe = Math.max(P.iframe, c.iframe);
   if (c.cleanse) { P.slowT = 0; P.stun = 0; }
@@ -427,8 +429,10 @@ G.skillUp = i => { const S = G.S; const arr = S.skillLv[S.op] ||= [1, 1, 1]; con
 
 // ───────── 互動 ─────────
 G.nearNpc = () => { let nearest = null, best = 110; for (const n of G.npcs || []) { const d = dist(n, G.P); if (d < best) { nearest = n; best = d; } } return nearest; };
+G.nearHerb = () => { let nearest = null, best = 105; const now = Date.now(); for (const h of G.herbPatches || []) { const last = G.S.harvestedHerbs?.[h.key] || 0; if (last && now - last < HERB_REGROW) continue; const d = dist(h,G.P); if (d < best) { nearest = h; best = d; } } return nearest; };
 G.interact = () => {
   const n = G.nearNpc(); if (n) { G.ui.open('npc_' + n.id); return; }
+  const herb = G.nearHerb(); if (herb && harvestHerb(G,herb)) { G.msg('採集 ' + HERBS[herb.id].name + ' ×3', '#94dcb2'); G.sfx('loot'); G.save(); return; }
   const ci = G.world.chests.findIndex(c => near(c.x, c.y, 110) && !G.chestOpen(G.world.chests.indexOf(c))); if (ci >= 0) { G.openChest(ci); return; }
   if (G.homeSpot()) { G.ui.open('home'); return; }
   const op = OUTPOSTS.find(o => !G.S.wp[o.id] && Math.hypot((o.x + .5) * TILE - G.P.x, (o.y + .5) * TILE - G.P.y) < 200); if (op) { G.ui.open('outpost_' + op.id); return; }
@@ -485,7 +489,7 @@ function enemyStats(id, lv, elite, boss) {
 }
 G.spawnEnemy = (id, x, y, lv, o = {}) => {
   const E = ENEMIES[id], s = enemyStats(id, lv, o.elite, E.boss);
-  const en = { id, E, x, y, hx: x, hy: y, lv, r: E.r * (o.elite ? 1.2 : 1), maxHp: s.hp, hp: s.hp, atk: s.atk, def: s.def, res: s.res, elite: !!o.elite, boss: !!E.boss, pack: o.pack, herd: o.herd, bossIdx: o.bossIdx,
+  const en = { id, E, x, y, hx: x, hy: y, lv, r: E.r * (o.elite ? 1.2 : 1), maxHp: s.hp, hp: s.hp, atk: s.atk, def: s.def, res: s.res, elite: !!o.elite, boss: !!E.boss, pack: o.pack, herd: o.herd, bossIdx: o.bossIdx, summon: !!o.summon,
     state: 'idle', cd: rnd() * 1.5, stun: 0, flash: 0, kx: 0, ky: 0, wander: 0, ready: false, dead: false, face: 1, mcd: 4, slowT: 0 };
   en.style = enemyStyle(E); en.poise = E.boss ? 210 : o.elite ? 140 : en.style.heavy ? 100 : 65;
   if (o.elite) en.affix = pick(['迅捷', '堅韌', '狂暴', '冰霜', '吸血']);
@@ -516,6 +520,7 @@ G.killEnemy = en => {
     G.drop(en.x + (rnd() - .5) * 70, en.y + (rnd() - .5) * 50, { item: G.makeItem(en.lv + (en.boss ? 2 : 0), Math.min(4, rar)) });
   }
   const z = Math.max(1, zoneIndexAt(en.x / TILE, en.y / TILE)), Z = ZONES[z];
+  if (!en.summon && (en.boss || rnd() < .22)) G.drop(en.x + 15, en.y, { stack: pick(Object.keys(HERBS).filter(k => HERBS[k].zone === z)), n: en.boss ? 8 : en.elite ? 3 : 1 });
   if (rnd() < (en.elite || en.boss ? 1 : .22)) G.drop(en.x + (rnd() - .5) * 60, en.y + (rnd() - .5) * 40, { stack: pick(Z.mat), n: 1 + (en.boss ? 3 : 0) });
   if (rnd() < (en.boss ? 1 : en.elite ? .25 : .02)) G.drop(en.x, en.y + 20, { stack: 'MTL_ASC_DI', n: en.boss ? 1 + (rnd() < .4 ? 1 : 0) : 1 });
   if (rnd() < (en.boss ? .8 : en.elite ? .3 : .025)) G.drop(en.x, en.y - 10, { stack: en.lv < 15 ? 'MTL_SKILL1' : en.lv < 30 ? 'MTL_SKILL2' : 'MTL_SKILL3', n: 1 });
@@ -831,6 +836,7 @@ G.drawMinimap = () => {
   const sc = 1.6, px = P.x / TILE * 2, py = P.y / TILE * 2, C2 = Math.SQRT1_2;
   // 等角方向：與主畫面相同，世界 x 往右下、y 往左下
   g.save(); g.translate(S / 2, S / 2); g.transform(sc * C2 * 1.25, sc * C2 * .62, -sc * C2 * 1.25, sc * C2 * .62, 0, 0); g.drawImage(G.minimap, -px, -py);
+  g.fillStyle='#8dd6a7'; const herbNow=Date.now(); for(const h of G.herbPatches || []) { const last=G.S.harvestedHerbs?.[h.key]||0; if(last&&herbNow-last<HERB_REGROW)continue; if(Math.hypot(h.x-P.x,h.y-P.y)<3400) g.fillRect((h.x-P.x)/TILE*2-1,(h.y-P.y)/TILE*2-1,2,2); }
   for (const e of G.enemies) { if (e.dead) continue; g.fillStyle = e.boss ? '#ff3a2a' : e.elite ? '#ffb030' : '#e85a4a'; g.fillRect((e.x - P.x) / TILE * 2 - 1, (e.y - P.y) / TILE * 2 - 1, e.boss ? 4 : 2, e.boss ? 4 : 2); }
   for (const o of OUTPOSTS) { if (WAYPOINTS.some(w => w.id === o.id)) continue; g.fillStyle = G.S.wp[o.id] ? '#6dff8f' : '#777'; g.beginPath(); g.moveTo(o.x * 2 - px, o.y * 2 - py - 4); g.lineTo(o.x * 2 - px + 4, o.y * 2 - py + 3); g.lineTo(o.x * 2 - px - 4, o.y * 2 - py + 3); g.fill(); }
   for (const w of WAYPOINTS) { g.fillStyle = G.S.wp[w.id] ? '#7fd4ff' : '#888'; g.fillRect(w.x * 2 - px - 2, w.y * 2 - py - 2, 4, 4); }

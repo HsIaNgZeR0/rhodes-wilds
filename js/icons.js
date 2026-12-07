@@ -2,6 +2,7 @@
 import { IC, CONSUM, MATS } from './data.js';
 const S = (body, c = '#ccc') => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset="1" stop-color="#7e8894"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="#222" stop-opacity=".9"/></linearGradient></defs>${body}</svg>`);
 const ART = {
+  herb: c => S('<path d="M31 55Q29 30 43 12" fill="none" stroke="'+c+'" stroke-width="4"/><path d="M32 44C8 46 7 21 28 31Z M36 32C55 35 62 11 43 16Z M29 52C9 56 5 39 23 41Z" fill="'+c+'" stroke="#152b24" stroke-width="2"/>',c),
   blade: c => S(`<path d="M46 6 L52 12 L20 46 L14 44 L12 40 Z" fill="url(#m)" stroke="#333" stroke-width="1.5"/><path d="M46 6 L52 12 L22 42 Z" fill="#fff" opacity=".35"/><rect x="8" y="44" width="16" height="5" rx="2" transform="rotate(-45 16 46)" fill="url(#c)" stroke="#222"/><path d="M9 55 L15 49" stroke="#3a2a20" stroke-width="5" stroke-linecap="round"/>`, c),
   great: c => S(`<path d="M44 4 L58 10 L24 48 L12 46 Z" fill="url(#m)" stroke="#2a3138" stroke-width="1.5"/><path d="M50 8 L22 42" stroke="${c}" stroke-width="2.5"/><rect x="6" y="44" width="22" height="6" rx="2" transform="rotate(-45 17 47)" fill="url(#c)"/><path d="M7 57 L13 51" stroke="#2a2a2a" stroke-width="6" stroke-linecap="round"/>`, c),
   dagger: c => S(`<path d="M24 6 L29 30 L23 32 Z" fill="url(#m)" stroke="#333"/><path d="M40 6 L35 30 L41 32 Z" fill="url(#m)" stroke="#333"/><rect x="19" y="31" width="12" height="4" fill="url(#c)"/><rect x="33" y="31" width="12" height="4" fill="url(#c)"/><path d="M25 36 L25 50 M39 36 L39 50" stroke="#3a2a20" stroke-width="4" stroke-linecap="round"/>`, c),
@@ -38,4 +39,4 @@ export function iconOf(it) {
   if (!cache.has(key)) cache.set(key, ART[it.svg](it.c || '#aaa'));
   return cache.get(key);
 }
-export const iconId = id => { const c = CONSUM[id]; if (c) return iconOf(c); if (MATS[id]) return IC(MATS[id].icon || id); return ''; };
+export const iconId = id => { const c = CONSUM[id]; if (c) return iconOf(c); if (MATS[id]) return MATS[id].svg ? iconOf(MATS[id]) : IC(MATS[id].icon || id); return ''; };

@@ -1,3 +1,4 @@
+import { HERBS, REAGENTS, INTERMEDIATES, BREW_POTIONS } from './brewing.js';
 // 遊戲資料：幹員、技能、敵人、區域、道具、詞條、天賦
 export const TILE = 64;
 export const IC = n => `assets/icon/${n}.png`;
@@ -459,3 +460,8 @@ BASES.push(
   { slot: 'feet', name: '突擊者護脛', svg: 'boots', main: { hp: 70, def: 5, move: 6 }, minLv: 30 },
 );
 export const SELL = id => MATS[id]?.sell ?? ({ 0: 8, 1: 20, 2: 45, 3: 120, 4: 300 }[MATS[id]?.r ?? 0]);
+
+// 釀藥物品是原創遊戲配方，沿用背包堆疊與藥品使用系統。
+for (const [id, h] of Object.entries(HERBS)) MATS[id] = { ...h, sell: 0, desc: h.desc + ' 採集地：' + ZONES[h.zone].name };
+for (const [id, h] of Object.entries({...REAGENTS, ...INTERMEDIATES})) MATS[id] = { ...h, r: 0, sell: 0, brewing: true, desc: REAGENTS[id] ? '製藥輔料；向調香師購買，供多種釀藥配方使用。' : '調香師加工的製藥半成品；可囤放，供進階配方使用。' };
+for (const [id, p] of Object.entries(BREW_POTIONS)) CONSUM[id] = { ...p, desc: p.desc + ' 每次釀製產出 2 瓶。同類釀製藥共用冷卻，增益互相替換；持續回復會覆蓋原效果。' };
