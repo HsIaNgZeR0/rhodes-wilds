@@ -209,13 +209,13 @@ function bagPanel(n, head) {
   const bf = UI.bagF || 'all', shown = eqShown(S.bag), bagTabs = eqTabs(S.bag);
   const bag = shown.map(it => `<div class="cell r${it.rar} ${sel === it.uid ? 'sel' : ''}" data-item="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}${!G.eqOf(it) || G.itemScore(it) > G.itemScore(G.eqOf(it)) ? '<i class="up">▲</i>' : ''}</div>`).join('') + (bf === 'all' ? Array(Math.max(0, G.BAG_MAX - S.bag.length)).fill('<div class="cell empty"></div>').join('') : '');
   // 素材與消耗品分類與排序
-  const stCat = k => { const c = CONSUM[k]; if (c?.grp) return c.grp; if (c?.food || FOODS[k]) return 'food'; if (c?.xp) return 'xp'; if (c?.cage || k === 'feed') return 'hunt'; if (MATS[k]?.brewing) return 'herb'; if (k.startsWith('seed_') || CROPS[k]) return 'farm'; return 'mat'; };
+  const stCat = k => { const c = CONSUM[k]; if (c?.grp) return c.grp; if (c?.food || FOODS[k]) return 'food'; if (c?.xp) return 'xp'; if (c?.cage || k === 'feed') return 'hunt'; if (MATS[k]?.brewing) return 'herb'; if (MATS[k]?.col) return 'col'; if (k.startsWith('seed_') || CROPS[k]) return 'farm'; return 'mat'; };
   const CAT_ORDER = ['heal', 'buff', 'special', 'food', 'hunt', 'farm', 'xp', 'herb', 'mat'];
   const sf = UI.stF || 'all', ss = UI.stSort || 'def', own = Object.entries(S.stack).filter(([k, v]) => v > 0);
   const val = k => CONSUM[k]?.price || (MATS[k]?.r ?? 0) * 100 + 1;
   const nameOf = k => (CONSUM[k] || MATS[k] || CROPS[k] || FOODS[k])?.name || k;
   const ssort = { def: (a, b) => CAT_ORDER.indexOf(stCat(a[0])) - CAT_ORDER.indexOf(stCat(b[0])) || val(a[0]) - val(b[0]), n: (a, b) => b[1] - a[1], val: (a, b) => val(b[0]) - val(a[0]), name: (a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]), 'zh-Hant') }[ss];
-  const stTabs = tabRow('stf', sf, [['all', '全部'], ['heal', '回復'], ['buff', '作戰'], ['special', '特殊'], ['food', '料理'], ['hunt', '狩獵'], ['farm', '種植'], ['xp', '經驗'], ['herb', '藥草與製藥'], ['mat', '素材']], v => v === 'all' ? own.length : own.filter(([k]) => stCat(k) === v).length)
+  const stTabs = tabRow('stf', sf, [['all', '全部'], ['heal', '回復'], ['buff', '作戰'], ['special', '特殊'], ['food', '料理'], ['hunt', '狩獵'], ['farm', '種植'], ['xp', '經驗'], ['herb', '藥草與製藥'], ['col', '收藏'], ['mat', '素材']], v => v === 'all' ? own.length : own.filter(([k]) => stCat(k) === v).length)
     + sortRow('stack', ss, [['def', '依分類'], ['n', '數量'], ['val', '價值'], ['name', '名稱']]);
   const stacks = own.filter(([k]) => sf === 'all' || stCat(k) === sf).sort(ssort).map(([k, v]) => `<div class="cell st" data-stack="${k}" data-tip="stack:${k}"><img src="${iconId(k)}"><span class="n">${v}</span></div>`).join('');
   let side = '';

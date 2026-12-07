@@ -159,6 +159,44 @@ const MAT_DEF = [
 ];
 const SELL_BY_R = [6, 18, 45, 120, 400];
 for (const [id, name, r] of MAT_DEF) MATS[id] = { name, r, sell: SELL_BY_R[r], desc: id.startsWith('MTL_SL_') && /G\d|IRON\d/.test(id) ? '本家養成素材。強化裝備時使用（裝備等級越高需要越高階的素材）。' : '本家養成素材。各地區的特產，可賣給傑西卡換龍門幣。' };
+// 收藏品：本家基建／人事／尋訪道具與生息演算資源，圖示皆為官方（ArknightsGameResource）。主要用途是囤積與賣給傑西卡。
+// [id, 名稱, 稀有度, 售價, 說明]
+export const COLLECT = [
+  ['sandbox_1_wood', '木材', 0, 8, '生息演算的建材。荒野裡隨手可得，堆多了也很有成就感。'],
+  ['sandbox_1_stone', '石料', 0, 8, '生息演算的建材。結實、樸素、很佔位置。'],
+  ['sandbox_1_water', '淨水', 0, 6, '過濾過的清水。荒野裡最實在的財產。'],
+  ['sandbox_1_iron', '鐵礦石', 1, 15, '生息演算的礦物資源。'],
+  ['sandbox_1_diamond', '原石晶簇', 2, 55, '野外礦脈旁偶爾能撿到的晶簇，收藏家願意出好價錢。'],
+  ['COIN_FURN', '家具零件', 1, 20, '桌腿、扶手、坐墊，稍加組合就能變成家具。'],
+  ['EXGG_SHD', '採購憑證', 1, 30, '羅德島採購中心的通用憑證。'],
+  ['MTL_BASE_SL1', '碳', 1, 25, '工業原料。基建裡永遠不嫌多。'],
+  ['MTL_BASE_SL2', '碳素', 2, 60, '高純度的碳素材料。'],
+  ['MTL_BASE_SL3', '碳素組', 3, 160, '大量的碳素資源，飽含工業之魂。'],
+  ['AP_BASE', '無人機', 2, 50, '後勤部的建造用無人機，從殘骸裡回收而來。'],
+  ['MTL_DIAMOND_SHD', '源石碎片', 2, 70, '受污染地區回收的源石碎塊，小心收好。'],
+  ['LGG_SHD', '資質憑證', 2, 80, '人事部用來兌換人才的憑證。'],
+  ['REP_COIN', '情報憑證', 2, 90, '複盤過往事件所得的情報獎勵。'],
+  ['TKT_RECRUIT', '招聘許可', 2, 100, '公開招募用的許可文件。'],
+  ['MTL_GOLD3', '赤金', 3, 150, '貴重的金條，貿易站的最愛。'],
+  ['TKT_INST_FIN', '加急許可', 3, 180, '收到的人請立即到人事部報到！'],
+  ['TKT_TRY', '演習券', 3, 200, '模擬作戰用的演習許可。'],
+  ['HGG_SHD', '高級憑證', 3, 220, '稀有的人事憑證。'],
+  ['classic_gacha', '中堅尋訪憑證', 3, 400, '中堅尋訪用的許可書。'],
+  ['MTL_ASC_PIO3', '先鋒雙芯片', 4, 500, '資深先鋒的特訓素材。'], ['MTL_ASC_GRD3', '近衛雙芯片', 4, 500, '資深近衛的特訓素材。'],
+  ['MTL_ASC_TNK3', '重裝雙芯片', 4, 500, '資深重裝的特訓素材。'], ['MTL_ASC_SNP3', '狙擊雙芯片', 4, 500, '資深狙擊的特訓素材。'],
+  ['MTL_ASC_CST3', '術師雙芯片', 4, 500, '資深術師的特訓素材。'], ['MTL_ASC_MED3', '醫療雙芯片', 4, 500, '資深醫療的特訓素材。'],
+  ['MTL_ASC_SUP3', '輔助雙芯片', 4, 500, '資深輔助的特訓素材。'], ['MTL_ASC_SPC3', '特種雙芯片', 4, 500, '資深特種的特訓素材。'],
+  ['TKT_GACHA', '尋訪憑證', 4, 600, '獵頭公司的尋訪許可。'],
+  ['DIAMOND', '至純源石', 4, 1200, '世界的主要能源精加工產物，極為珍貴。'],
+  ['TKT_GACHA_10', '十連尋訪憑證', 4, 4500, '一次十張的尋訪許可書。能撿到算你運氣好。'],
+];
+for (const [id, name, r, sell, desc] of COLLECT) MATS[id] = { name, r, sell, desc, col: true };
+// 依等級與稀有度加權抽一件收藏品；野生動物只掉生息演算資源
+export const randCollect = (lv, bonus = 0, wild = false) => {
+  const top = Math.min(4, 1 + Math.floor(lv / 12) + bonus), pool = COLLECT.filter(c => c[2] <= top && (!wild || c[0].startsWith('sandbox_')));
+  const w = pool.map(c => [40, 24, 11, 4, 1][c[2]] * (c[0] === 'TKT_GACHA_10' ? .15 : 1)); let r = Math.random() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) if ((r -= w[i]) <= 0) return pool[i][0]; return pool[0][0];
+};
 // 消耗品（作戰記錄圖示為官方；急救類為本作自繪）
 export const CONSUM = {
   med1: { name: '急救噴劑', heal: .35, cd: 8, svg: 'med', c: '#ff6b6b', price: 60, grp: 'heal', desc: '立即回復 35% 生命。' },

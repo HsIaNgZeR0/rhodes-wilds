@@ -1,7 +1,7 @@
 import { HERBS, BREW_POTIONS, HERB_REGROW, createHerbPatches, harvestHerb } from './brewing.js';
 import { playerFacing } from './player-view.js';
 // 核心：存檔、屬性、戰鬥、敵人 AI、掉落、主迴圈
-import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TREES, KEY_REQ, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS, SLOTS } from './data.js';
+import { TILE, OPS, OP_IDS, ENEMIES, ZONES, RAR, MATS, CONSUM, BASES, AFFIX, LEGEND, TREES, KEY_REQ, xpNeed, MAX_LV, ELITE_REQ, SKILL_LV, CROPS, ANIMALS, FOODS, SLOTS, randCollect } from './data.js';
 import { genWorld, solid, CAMP, BOSSES, WAYPOINTS, W, H, zoneIndexAt, PLOTS, KITCHEN, PEN, HOME, OUTPOSTS, SAFE_R, inSafe } from './world.js';
 import { inArc, attackBeat, enemyStyle, applyPressure, perfectEvade, drainActions } from './combat.js';
 import { R } from './render2d.js';
@@ -509,7 +509,7 @@ G.spawnEnemy = (id, x, y, lv, o = {}) => {
 G.killEnemy = en => {
   en.dead = true; en.deadT = 0; en.sk?.play('Die', false);
   const S = G.S, st = G.st;
-  if (en.E.animal) { const A = ANIMALS[en.id]; G.gainXp(Math.round((6 + en.lv * 3) * en.E.xp)); for (const [m, a, b, p = 1] of A.drop) if (rnd() < p * (1 + st.mf / 200)) G.drop(en.x + (rnd() - .5) * 50, en.y + (rnd() - .5) * 40, { stack: m, n: a + Math.floor(rnd() * (b - a + 1)) }); G.drop(en.x, en.y, { gold: Math.round((3 + en.lv) * (1 + st.gold / 100)) }); return; }
+  if (en.E.animal) { const A = ANIMALS[en.id]; G.gainXp(Math.round((6 + en.lv * 3) * en.E.xp)); for (const [m, a, b, p = 1] of A.drop) if (rnd() < p * (1 + st.mf / 200)) G.drop(en.x + (rnd() - .5) * 50, en.y + (rnd() - .5) * 40, { stack: m, n: a + Math.floor(rnd() * (b - a + 1)) }); if (rnd() < .3) G.drop(en.x + (rnd() - .5) * 60, en.y + 20, { stack: randCollect(en.lv, 0, true), n: 1 + Math.floor(rnd() * 3) }); G.drop(en.x, en.y, { gold: Math.round((3 + en.lv) * (1 + st.gold / 100)) }); return; }
   S.kills++;
   const xp = Math.round((14 + en.lv * 6) * en.E.xp * (en.elite ? 3 : 1) * (S.lv > en.lv + 6 ? .3 : 1));
   G.gainXp(xp);
@@ -535,6 +535,9 @@ G.killEnemy = en => {
   if (rnd() < .07 + (en.elite ? .3 : 0) + (en.boss ? 1 : 0)) G.drop(en.x - 20, en.y, { stack: G.randDrug(en.boss ? 2 : en.elite ? 1 : 0), n: en.boss ? 3 : 1 });
   if (rnd() < (en.boss ? 1 : en.elite ? .2 : .03)) G.drop(en.x + 20, en.y, { stack: en.lv < 15 ? 'sprite_exp_card_t1' : en.lv < 30 ? 'sprite_exp_card_t2' : 'sprite_exp_card_t3', n: en.boss ? 3 : 1 });
   if (en.boss && rnd() < .5) G.drop(en.x, en.y + 30, { stack: 'mod_unlock_token', n: 1 });
+  // 收藏品：本家基建、人事與尋訪道具（等級越高越容易出高階）
+  const cn = en.boss ? 3 : en.elite ? (rnd() < .5 ? 1 : 0) : rnd() < .07 * (1 + st.mf / 200) ? 1 : 0;
+  for (let k = 0; k < cn; k++) G.drop(en.x + (rnd() - .5) * 90, en.y + 10 + rnd() * 40, { stack: randCollect(en.lv, en.boss ? 2 : en.elite ? 1 : 0), n: 1 });
   // 地區首領特產（高階素材）
   if (en.boss && Z.bossMat) for (let k = 0; k < 2; k++) G.drop(en.x + (rnd() - .5) * 90, en.y + 20 + rnd() * 30, { stack: pick(Z.bossMat), n: 1 });
   if (en.elite && Z.bossMat && rnd() < .12) G.drop(en.x, en.y + 20, { stack: pick(Z.bossMat), n: 1 });
@@ -742,6 +745,7 @@ G.openChest = i => {
   G.drop(x - 40, y + 40, { stack: rnd() < .5 ? G.randDrug(1) : pick(['cage', 'cage', 'feed', 'seed_rice', 'seed_pepper', 'seed_mushroom', 'seed_flax']), n: 1 + Math.floor(rnd() * 2) });
   if (rnd() < (c.rare ? 1 : .45)) G.drop(x + 40, y + 40, { item: G.makeItem(c.lv + 1, c.rare ? 2 + (rnd() < .25 ? 1 : 0) + (rnd() < .04 ? 1 : 0) : (rnd() < .4 ? 2 : 1)) });
   if (c.rare && rnd() < .5) G.drop(x, y + 60, { stack: pick(['MTL_ASC_DI', 'mod_unlock_token', 'DIAMOND_SHD', 'shard', 'cage2']), n: 1 });
+  for (let k = 0; k < (c.rare ? 3 : 1); k++) G.drop(x + (rnd() - .5) * 100, y + 50 + rnd() * 30, { stack: randCollect(c.lv, c.rare ? 1 : 0), n: 1 + (rnd() < .3 ? 1 : 0) });
   G.sfx('loot'); G.msg(c.rare ? '打開了稀有補給箱！' : '打開了補給箱', c.rare ? '#ffb52e' : '#7fd4ff');
 };
 
