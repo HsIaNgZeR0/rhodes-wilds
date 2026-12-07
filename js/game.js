@@ -191,6 +191,8 @@ G.switchOp = async id => { if (G.S.op === id) return; G.clearActions(); G.S.op =
 // 依 PRTS 幹員檔案身高（公分）換算畫面高度，所有幹員與營地 NPC 共用同一比例；人形敵人以成人身高（約 170 公分）為準。
 const CM = .9, HEIGHT_CM = { char_002_amiya: 142, char_010_chen: 168, char_102_texas: 161, char_263_skadi: 166, char_003_kalts: 169, char_181_flower: 158, char_235_jesica: 147, char_2014_nian: 165, char_103_angel: 162, char_122_beagle: 154, char_385_finlpp: 155, char_150_snakek: 148, char_126_shotst: 164, char_196_sunbr: 155 };
 const opFit = id => Math.round((HEIGHT_CM[id] || 160) * CM), HUMAN_ENEMY = 1.1;
+// 生息演算動物：本家動物與幹員骨架同一尺度，直接用阿米婭戰鬥模型的「骨架單位→畫面」換算（約 0.244）乘上骨架原生高度
+const SPINE_UNIT = .244, animalFit = (base, file, k = 1) => G.atlas.load(base, file).then(info => Math.max(42, Math.min(260, info.h * SPINE_UNIT * k)) / .8);
 
 // ───────── 輸入 ─────────
 const keys = {}; const mouse = { x: 0, y: 0, down: false };
@@ -500,7 +502,8 @@ G.spawnEnemy = (id, x, y, lv, o = {}) => {
   if (o.elite) en.affix = pick(['迅捷', '堅韌', '狂暴', '冰霜', '吸血']);
   if (en.affix === '堅韌') { en.maxHp *= 1.6; en.hp = en.maxHp; } if (en.affix === '狂暴') en.atk *= 1.4;
   G.enemies.push(en);
-  G.atlas.create(E.dir ? `assets/${E.dir}/${E.spine}/` : `assets/enemy/${id}/`, E.dir ? E.spine : id, { fit: E.fit * (E.animal ? 1 : HUMAN_ENEMY) * (o.elite ? 1.18 : 1), anim: ['Idle', 'Default'] }).then(sk => { if (en.gone) { sk.dispose(); return; } en.sk = sk; en.ready = true; }).catch(() => { en.ready = true; });
+  const base = E.dir ? `assets/${E.dir}/${E.spine}/` : `assets/enemy/${id}/`, file = E.dir ? E.spine : id;
+  (E.animal ? animalFit(base, file, o.elite ? 1.18 : 1) : Promise.resolve(E.fit * HUMAN_ENEMY * (o.elite ? 1.18 : 1))).then(fit => { en.fitPx = fit * .8; return G.atlas.create(base, file, { fit, anim: ['Idle', 'Default'] }); }).then(sk => { if (en.gone) { sk.dispose(); return; } en.sk = sk; en.ready = true; }).catch(() => { en.ready = true; });
   return en;
 };
 G.killEnemy = en => {
@@ -701,7 +704,7 @@ G.syncPets = () => {
     if (e) e.sk?.dispose();
     const A = ANIMALS[p.id];
     e = G.petEnts[i] = { id: p.id, x: (PEN.x0 + 1 + rnd() * (PEN.x1 - PEN.x0 - 2)) * TILE, y: (PEN.y0 + 1 + rnd() * (PEN.y1 - PEN.y0 - 2)) * TILE, ang: 0, wt: 0 };
-    G.atlas.create(`assets/animal/${A.spine}/`, A.spine, { fit: A.fit * .9, anim: ['Idle', 'Default'] }).then(sk => { if (G.petEnts[i] === e) e.sk = sk; else sk.dispose(); }).catch(() => { });
+    animalFit(`assets/animal/${A.spine}/`, A.spine).then(fit => G.atlas.create(`assets/animal/${A.spine}/`, A.spine, { fit, anim: ['Idle', 'Default'] })).then(sk => { if (G.petEnts[i] === e) e.sk = sk; else sk.dispose(); }).catch(() => { });
   });
 };
 function updatePets(dt) {
