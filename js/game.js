@@ -436,7 +436,9 @@ G.interact = () => {
 };
 G.outpostCost = o => { const Z = ZONES[o.zone], n = o.zone; return { gold: 300 + n * 500, mats: { outpost_beacon: 1 + (n > 3 ? 1 : 0), [Z.mat[0]]: 3 + n } }; };
 G.openOutpost = id => { const o = OUTPOSTS.find(x => x.id === id), S = G.S; if (!o || S.wp[id]) return 'done'; const c = G.outpostCost(o); if (S.gold < c.gold || !G.has(c.mats)) return 'poor'; S.gold -= c.gold; G.pay(c.mats); S.wp[id] = 1; G.enemies.forEach(e => { if (!e.boss && Math.hypot(e.x / TILE - o.x, e.y / TILE - o.y) < SAFE_R + 2) { e.gone = true; e.sk?.dispose(); } }); G.sfx('level'); G.fx.push({ k: 'levelup', x: (o.x + .5) * TILE, y: (o.y + .5) * TILE, t: 0, d: 1.4 }); G.msg(`營地開設完成：${o.name}（可傳送，範圍內敵人不會靠近）`, '#7fd4ff'); return 'ok'; };
-G.teleport = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.wp[id]) return; G.clearActions(); R.resetCamera(); G.P.x = (w.x + .5) * TILE; G.P.y = (w.y + 1.6) * TILE; G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: .8 }); };
+// 傳送費用：依距離與等級計算，回營地（第一個信標）半價
+G.tpCost = id => { const w = WAYPOINTS.find(x => x.id === id); if (!w) return 0; const d = Math.hypot((w.x + .5) * TILE - G.P.x, (w.y + .5) * TILE - G.P.y) / TILE; if (d < 6) return 0; return Math.round((40 + d * 1.2) * (1 + G.S.lv * .04) * (w === WAYPOINTS[0] ? .5 : 1) / 5) * 5; };
+G.teleport = (id, pay = false) => { const w = WAYPOINTS.find(x => x.id === id); if (!w || !G.S.wp[id]) return false; if (pay) { const c = G.tpCost(id); if (G.S.gold < c) { G.msg('龍門幣不足，無法傳送', '#ff6a55'); return false; } G.S.gold -= c; if (c) G.msg(`傳送至${w.name}，花費 ${c} 龍門幣`, '#7fd4ff'); } G.clearActions(); R.resetCamera(); G.P.x = (w.x + .5) * TILE; G.P.y = (w.y + 1.6) * TILE; G.fx.push({ k: 'levelup', x: G.P.x, y: G.P.y, t: 0, d: .8 }); };
 
 // ───────── 委託與主線 ─────────
 G.newBounties = () => {
