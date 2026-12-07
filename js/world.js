@@ -351,7 +351,7 @@ export class Ground {
     g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .55; g.drawImage(grainTex(), 0, 0); g.globalAlpha = 1;
     g.globalCompositeOperation = 'multiply'; for (let i = 0; i < 3; i++) { const px = hash(cx, cy, 70 + i) * CPX, py = hash(cx, cy, 80 + i) * CPX, R = CPX * (.3 + hash(cx, cy, 90 + i) * .3), gr = g.createRadialGradient(px, py, 0, px, py, R); gr.addColorStop(0, 'rgba(150,150,150,.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(px - R, py - R, R * 2, R * 2); }
     g.restore();
-    this.cache.set(key, c);
+    this.cache.set(key, c); this.version = (this.version || 0) + 1;
     if (this.cache.size > this.cacheLimit) this.cache.delete(this.cache.keys().next().value);
     return c;
   }
@@ -361,7 +361,7 @@ export class Ground {
       if (cx < 0 || cy < 0 || cx * CH >= W || cy * CH >= H || vis && !vis(cx, cy)) continue;
       const key = cx + ',' + cy, c = this.cache.get(key);
       if (c) { this.cache.delete(key); this.cache.set(key, c); }
-      else this.queueChunk(cx, cy);
+      else { this.queueChunk(cx, cy); this.usedPreview = true; }
       ctx.drawImage(c || this.preview(cx, cy), cx * CPX - cam.x, cy * CPX - cam.y, CPX + 1.5, CPX + 1.5);
     }
     this.prewarm(cam, vw, vh, vis);

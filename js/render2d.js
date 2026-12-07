@@ -7,7 +7,14 @@ const OUTPOSTS = World.OUTPOSTS || [];
 import { SpineAtlas } from './spine2d.js';
 import { drawProp, finish } from './props2d.js';
 
-export const R = { cam: { x: 0, y: 0, shake: 0, zoom: .9, iso: true }, locked: false };
+export const R = { cam: { x: 0, y: 0, shake: 0, zoom: .9, iso: true }, locked: false, scale: 1 };
+// 自動解析度：實際幀時間持續偏高就降低畫布解析度，順暢後再慢慢調回（避免在較慢的顯示卡上卡頓）
+function adapt() {
+  const now = performance.now(), dt = now - (R._fl || now); R._fl = now; if (dt <= 0 || dt > 120 || document.hidden) return;
+  R.frameMs = (R.frameMs || 16.7) * .94 + dt * .06; if (now - (R._ad || 0) < 2000) return; R._ad = now;
+  if (R.frameMs > 21 && R.scale > .55) { R._bad = { s: R.scale, until: now + 30000 }; R.scale = Math.max(.55, +(R.scale - .1).toFixed(2)); R.resize(); }
+  else if (R.frameMs < 17.8 && R.scale < 1 && !(R._bad && now < R._bad.until && R.scale + .05 >= R._bad.s)) { R.scale = Math.min(1, +(R.scale + .05).toFixed(2)); R.resize(); }
+}
 let G, canvas, ctx, vw, vh, dpr, ground, ox = 0, oy = 0, zoom = .9;
 const C = Math.SQRT1_2, SQUASH = .5, BUCKET = TILE * 8, CY = .55, LIFT = .7, Q = Math.PI / 4;
 const buckets = new Map(), art = new Map(), icons = new Map();
@@ -29,7 +36,7 @@ function viewBox(margin = 0, cx = R.cam.x, cy = R.cam.y) {
   return { x0: Math.min(...p.map(q => q.x)) - margin, x1: Math.max(...p.map(q => q.x)) + margin, y0: Math.min(...p.map(q => q.y)) - margin, y1: Math.max(...p.map(q => q.y)) + margin };
 }
 const CPX = TILE * 8;
-const chunkVisible = (cx, cy) => { const pts = [[cx, cy], [cx + 1, cy], [cx, cy + 1], [cx + 1, cy + 1]].map(([a, b]) => coord(a * CPX, b * CPX)); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return Math.max(...xs) > -CPX * .3 && Math.min(...xs) < vw + CPX * .3 && Math.max(...ys) > -CPX * .3 && Math.min(...ys) < vh + CPX * .3; };
+const chunkVisible = (cx, cy) => { const pts = [[cx, cy], [cx + 1, cy], [cx, cy + 1], [cx + 1, cy + 1]].map(([a, b]) => coord(a * CPX, b * CPX)); const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]); return Math.max(...xs) > -CPX * .3 && Math.min(...xs) < vw + 2 * GM + CPX * .3 && Math.max(...ys) > -CPX * .3 && Math.min(...ys) < vh + 2 * GM + CPX * .3; };
 R.resetCamera = () => { R.cam.followX = R.cam.followY = 0; R.cam.ready = false; };
 R.prepare = async () => {
   const bb = viewBox(0, G.P.x, G.P.y);
@@ -57,7 +64,7 @@ R.init = game => {
   G.atlas = new SpineAtlas(); G.atlas.onFrame = () => R.dirty = true; ground = new Ground(G.world);
   for (const o of G.world.objs) { if (GROUND_DECOR.has(o.k)) continue; const key = `${Math.floor(o.x / 8)},${Math.floor(o.y / 8)}`; if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(o); }
   // 高 DPI／4K 螢幕限制遊戲畫布約 207 萬像素，HUD 維持原生解析度。
-  const resize = () => { vw = innerWidth; vh = innerHeight; dpr = Math.min(1.5, devicePixelRatio || 1, Math.sqrt(2073600 / (vw * vh))); canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px'; R.dpr = dpr; R.dirty = true; };
+  const resize = R.resize = () => { vw = innerWidth; vh = innerHeight; dpr = Math.min(1.5, devicePixelRatio || 1, Math.sqrt(2073600 / (vw * vh))) * R.scale; canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr); canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px'; R.dpr = dpr; R.dirty = true; };
   addEventListener('resize', resize); resize();
   canvas.addEventListener('wheel', e => {
     e.preventDefault(); const rect = canvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top, before = R.mouseWorld(x, y);
@@ -86,7 +93,7 @@ function propArt(o) {
   const key = `${o.k}:${Math.floor(o.v * 3)}:${o.z}:${o.big ? 1 : 0}:${Math.round(o.hgt || 0)}:${o.collapsed ? 1 : 0}:${o.k === 'tower' ? Math.floor(o.hgt / 3.2) : 0}`;
   if (art.has(key)) return art.get(key);
   if (R.buildBudget <= 0) return null; // 每幀最多新建一張布景圖，避免進入新區域時一次卡住
-  const custom = drawProp(o); if (custom) { R.buildBudget--; art.set(key, custom); return custom; }
+  const custom = drawProp(o); if (custom) { R.buildBudget--; trim(custom); art.set(key, custom); return custom; }
   const c = document.createElement('canvas'); c.width = o.k === 'tower' ? 640 : 420; c.height = o.k === 'tower' ? 1100 : 440; const g = c.getContext('2d');
   const x = c.width / 2, foot = c.height - 38, k = o.k, snow = o.z === 3;
   const box = (w, h, depth, color) => {
@@ -117,9 +124,19 @@ function propArt(o) {
     g.fillStyle = '#656b6c'; g.fillRect(x - 110, foot - 220, 220, 25); g.fillStyle = '#858782'; g.fillRect(x - 85, foot - 205, 28, 205); g.fillRect(x + 57, foot - 205, 28, 205);
   } else { box(55, 35, 26, '#656a64'); }
   finish(c, g, c.width, c.height, foot, o.v); R.buildBudget--;
-  const value = { canvas: c, foot, width: c.width, hgt: c.height - 60 }; art.set(key, value); return value;
+  const value = trim({ canvas: c, foot, width: c.width, hgt: c.height - 60 }); art.set(key, value); return value;
 }
 
+// 裁掉布景圖四周透明留白，逐幀貼圖只畫實際有內容的範圍（大幅減少填色量）
+function trim(a) {
+  const c = a.canvas, w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 4) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { a.tc = c; a.tx = a.ty = 0; return a; }
+  x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(w - 1, x1 + 2); y1 = Math.min(h - 1, y1 + 2);
+  const t = document.createElement('canvas'); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1; t.getContext('2d').drawImage(c, -x0, -y0);
+  a.tc = t; a.tx = x0; a.ty = y0; return a;
+}
 // 建築立面資訊：實體範圍、屋頂色與側面暗化版（第一次使用時計算）
 function facade(a) {
   if (a.fac) return a.fac;
@@ -169,7 +186,7 @@ function prop(o) {
   const fade = P.x + P.y < wx + wy && Math.abs(px - x) < hw && py < y && py > y - hh;
   if (fade && !['grass','flower','debris','drift','rubble','rock'].includes(o.k)) ctx.globalAlpha = .38;
   if (originalArt.has(o.k)) drawObj(ctx, o, 0, 0, G.t);
-  else ctx.drawImage(a.canvas, -a.width / 2, -a.foot);
+  else ctx.drawImage(a.tc, -a.width / 2 + a.tx, -a.foot + a.ty);
   ctx.restore();
 }
 function queueObject(o) {
@@ -219,8 +236,33 @@ function effects() {
   }
 }
 
+const GM = 280; let layer, lctx, L = null;
+function drawGroundLayer() {
+  const W2 = vw + GM * 2, H2 = vh + GM * 2;
+  if (!layer || layer.width !== Math.round(W2 * dpr) || layer.height !== Math.round(H2 * dpr)) { layer = document.createElement('canvas'); layer.width = Math.round(W2 * dpr); layer.height = Math.round(H2 * dpr); lctx = layer.getContext('2d', { alpha: false }); L = null; }
+  // 目前鏡頭下，快取層鏡頭點在畫面上的位移
+  const shift = () => { const dx = L.x - R.cam.x, dy = L.y - R.cam.y; return [(dx - dy) * C * zoom, (dx + dy) * C * .5 * zoom]; };
+  let redo = !L || Math.abs(L.z - zoom) > .0005 || L.preview && ground.version !== L.ver;
+  if (!redo) { const [sx, sy] = shift(); redo = Math.abs(sx) > GM * .8 || Math.abs(sy) > GM * .8; }
+  if (redo) {
+    const main = ctx, sox = ox, soy = oy; ctx = lctx; ox = GM; oy = GM;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#1e2629'; ctx.fillRect(0, 0, W2, H2);
+    const p = [toWorld(-GM, -GM), toWorld(vw + GM, -GM), toWorld(-GM, vh + GM), toWorld(vw + GM, vh + GM)];
+    const bb = { x0: Math.min(...p.map(q => q.x)), x1: Math.max(...p.map(q => q.x)), y0: Math.min(...p.map(q => q.y)), y1: Math.max(...p.map(q => q.y)) };
+    ctx.save(); const [gx, gy] = coord(bb.x0, bb.y0); ctx.translate(gx, gy); ctx.transform(C * zoom, .5 * C * zoom, -C * zoom, .5 * C * zoom, 0, 0);
+    ground.usedPreview = false; ground.draw(ctx, { x: bb.x0, y: bb.y0 }, bb.x1 - bb.x0, bb.y1 - bb.y0, chunkVisible); ctx.restore();
+    ctx = main; ox = sox; oy = soy;
+    L = { x: R.cam.x, y: R.cam.y, z: zoom, ver: ground.version, preview: ground.usedPreview }; R.layerRedraws = (R.layerRedraws || 0) + 1;
+  }
+  const [sx, sy] = shift();
+  // 只複製畫面內的區域（快取層比畫面大很多，整張貼會浪費填色）
+  const lx = GM - sx - ox, ly = GM - sy - oy, k = layer.width / W2;
+  ctx.drawImage(layer, lx * k, ly * k, vw * k, vh * k, 0, 0, vw, vh);
+}
+// 除錯：R.prof = {} 時逐段強制 GPU 完成並記錄耗時（毫秒累計）
+const mark = name => { if (!R.prof) return; ctx.getImageData(0, 0, 1, 1); const t = performance.now(); R.prof[name] = (R.prof[name] || 0) + t - (R._pt || t); R._pt = t; };
 R.render = () => {
-  R.buildBudget = 1;
+  adapt(); R.buildBudget = 1; if (R.prof) { ctx.getImageData(0, 0, 1, 1); R._pt = performance.now(); }
   const started = performance.now(), P = G.P; if (!P) return;
   zoom += (R.cam.zoom - zoom) * .15;
   const targetX = P.x + (R.cam.followX || 0), targetY = P.y + (R.cam.followY || 0);
@@ -229,10 +271,8 @@ R.render = () => {
   R.cam.x += (targetX - R.cam.x) * smooth; R.cam.y += (targetY - R.cam.y) * smooth;
   ox = (Math.random() - .5) * R.cam.shake; oy = (Math.random() - .5) * R.cam.shake * SQUASH; R.cam.shake *= .86;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#1e2629'; ctx.fillRect(0, 0, vw, vh); ctx.imageSmoothingEnabled = true;
-  // 地面：把世界平面整塊仿射到菱形格
-  const bb = viewBox(CPX * .5);
-  ctx.save(); const [gx, gy] = coord(bb.x0, bb.y0); ctx.translate(gx, gy); ctx.transform(C * zoom, .5 * C * zoom, -C * zoom, .5 * C * zoom, 0, 0);
-  ground.draw(ctx, { x: bb.x0, y: bb.y0 }, bb.x1 - bb.x0, bb.y1 - bb.y0, chunkVisible); ctx.restore();
+  // 地面：整片先畫進比畫面大一圈的快取層，鏡頭移動只平移貼上；超出邊界、縮放或區塊完成時才重畫
+  drawGroundLayer(); mark('ground');
   // 家園地塊與作物保持在地面層，角色可以從前方經過。
   PLOTS.forEach((p, i) => { const [x, y] = coord((p.x + .5) * TILE, (p.y + .5) * TILE), saved = G.S.plots[i]; if (!visible(x, y)) return;
     ellipse(x, y, 30 * zoom, 15 * zoom, '#594c3f');
@@ -255,18 +295,18 @@ R.render = () => {
   addActor(P, P.walk?.visible ? P.walk : P.battle, true);
   G.world.chests.forEach((c, i) => { const [x, y] = coord((c.x + .5) * TILE, (c.y + .5) * TILE); if (!visible(x, y, 40)) return; queue.push({ y: (c.x + c.y + 1) * TILE, draw: () => { const open = G.chestOpen(i); ctx.fillStyle = open ? '#514f43' : c.rare ? '#a98449' : '#566d73'; ctx.fillRect(x - 20 * zoom, y - 23 * zoom, 40 * zoom, 24 * zoom); ctx.fillStyle = '#adb6a3'; ctx.fillRect(x - 22 * zoom, y - (open ? 32 : 26) * zoom, 44 * zoom, 6 * zoom); if (!open && c.rare) label('稀有補給', x, y - 36 * zoom, '#e9c879', 10); } }); });
   for (const d of G.drops) { const [x, y] = coord(d.x, d.y); if (!visible(x, y, 80)) continue; queue.push({ y: d.x + d.y, draw: () => { if (d.gold) { ellipse(x, y - 6, 7 * zoom, 5 * zoom, '#ddba55'); } else { const id = d.stack; if (id) icon(id, x, y - 12 + d.z * .35, 26 * zoom); else if (d.item) { const im = image(G.ui.iconOf(G.base(d.item), d.item)); if (im.complete && im.naturalWidth) ctx.drawImage(im, x - 16, y - 30, 32, 32); label(d.item.name, x, y - 38, RAR[d.item.rar].c, 10); } } } }); }
-  queue.sort((a, b) => a.y - b.y); for (const item of queue) item.draw();
+  mark('tele'); queue.sort((a, b) => a.y - b.y); for (const item of queue) item.draw(); mark('queue');
   // 飛行物：邏輯座標比腳底高 50，畫在地面點上方並加影子與拖尾
   for (const p of G.projs) { const [gx2, gy2] = coord(p.x, p.y + 50), x = gx2, y = gy2 - lift(50), sp = Math.hypot(p.vx, p.vy) || 1, r = Math.max(3, p.r * zoom), c = p.c || '#a5dfff';
     ellipse(gx2, gy2, r * 1.1, r * .5, '#0a151866');
     const [tx0, ty0] = coord(p.x - p.vx / sp * 60, p.y + 50 - p.vy / sp * 60), tx = tx0, ty = ty0 - lift(50), gr = ctx.createLinearGradient(tx, ty, x, y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, c); ctx.strokeStyle = gr; ctx.lineWidth = r * 1.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
     ctx.globalAlpha = .35; ellipse(x, y, r * 1.9, r * 1.9, c); ctx.globalAlpha = 1; ellipse(x, y, r, r, c); ellipse(x, y, r * .45, r * .45, '#ffffffcc'); }
-  effects();
+  mark('proj'); effects(); mark('fx');
   for (const e of G.enemies) if (!e.dead && !e.gone && (e.hp < e.maxHp || e.elite || e.boss || e.aggro)) { const [x, y] = coord(e.x, e.y); if (!visible(x, y)) continue; const top = y - Math.min(145, e.E.fit * .8) * zoom - 10; ctx.fillStyle = '#111a22bb'; ctx.fillRect(x - 25, top, 50, 5); ctx.fillStyle = e.elite || e.boss ? '#dba94a' : '#cf6864'; ctx.fillRect(x - 25, top, 50 * Math.max(0, e.hp / e.maxHp), 5); if (e.poise && (e.pressure > 0 || e.brokenUntil > G.t)) { ctx.fillStyle = '#182a34'; ctx.fillRect(x - 25, top + 7, 50, 3); ctx.fillStyle = '#7feaff'; ctx.fillRect(x - 25, top + 7, 50 * (e.brokenUntil > G.t ? 1 : Math.min(1, e.pressure / e.poise)), 3); } label(`Lv${e.lv} ${e.E.name}${e.brokenUntil > G.t ? ' · 破勢' : e.state === 'recover' ? ' · 硬直' : ''}`, x, top - 5, e.elite || e.boss ? '#e7c98d' : '#dce7e8', 10); }
   for (const n of G.npcs || []) { const [x, y] = coord(n.x, n.y); if (!visible(x, y)) continue; label(n.name, x, y - 108 * zoom, '#9dd9e3'); label(n.role, x, y - 92 * zoom, '#b9c8ce', 10); }
   for (const w of [...WAYPOINTS, ...OUTPOSTS.filter(o => !WAYPOINTS.some(p => p.id === o.id))]) { const px = (w.x + .5) * TILE, py = (w.y + .5) * TILE, [x, y] = coord(px, py); if (!visible(x, y, 80)) continue; groundRing(px, py, 32, G.S.wp[w.id] ? '#84d2e1' : '#7c8789'); label(w.name, x, y - 30, '#b9e2e4', 10); }
   for (const text of G.texts) { const [x, y0] = coord(text.x, text.y), y = y0 - lift(text.h || 0); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - text.t); const pop = text.t < .12 ? 1 + (.12 - text.t) * 4 : 1; label(String(text.v ?? text.text ?? '') + (text.big && !text.label ? '!' : ''), x, y - text.t * 35, text.c, Math.round((text.big ? text.label ? 22 : 28 : 17) * pop)); ctx.restore(); }
   if (P.hurtT > 0) { ctx.fillStyle = `rgba(180,36,28,${P.hurtT * .35})`; ctx.fillRect(0, 0, vw, vh); }
-  R.metrics = { drawMs: performance.now() - started, visibleItems: queue.length, atlasSlots: G.atlas.slots.length, groundChunks: ground.cache.size };
+  mark('labels'); R.metrics = { drawMs: performance.now() - started, visibleItems: queue.length, atlasSlots: G.atlas.slots.length, groundChunks: ground.cache.size };
   R.dirty = false;
 };
