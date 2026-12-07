@@ -1,6 +1,6 @@
 import { spriteLayout } from './player-view.js';
 // Spine 角色渲染：所有角色畫進同一張離屏 WebGL 圖集，再由 2D 畫布 drawImage 取用各自格子。
-export const CELL = 128, SIZE = 1024, COLS = SIZE / CELL, FOOT = 16;
+export const CELL = 192, SIZE = 1536, COLS = SIZE / CELL, FOOT = 16;
 
 export class SpineAtlas {
   ready() { return this.snapshotPromise || Promise.resolve(); }
@@ -93,7 +93,7 @@ export class SpineAtlas {
     return slot;
     });
   }
-  update(dt) { this.elapsed = (this.elapsed || 0) + dt; const shown = this.slots.reduce((n, s) => n + (s.visible && !s.cull ? 1 : 0), 0); if (this.drawn && this.elapsed < (shown <= 30 ? 1 / 61 : 1 / 30)) return; dt = this.elapsed; this.elapsed = 0; this.drawn = true;
+  update(dt) { this.elapsed = (this.elapsed || 0) + dt; const shown = this.slots.reduce((n, s) => n + (s.visible && !s.cull ? 1 : 0), 0); if (this.drawn && this.elapsed < (shown <= 48 ? 1 / 61 : 1 / 40)) return; dt = this.elapsed; this.elapsed = 0; this.drawn = true;
     for (const s of this.slots) s.st.update(dt);
     if (this.snapshotPending) return;
     const gl = this.gl, r = this.renderer;

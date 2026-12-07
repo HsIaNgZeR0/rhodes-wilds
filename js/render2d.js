@@ -209,12 +209,18 @@ function actor(entity, slot, player = false) {
   if (!slot) { if (on) { ellipse(x, y, 13 * zoom, 5 * zoom, '#13202966'); label('載入中', x, y - 25 * zoom, '#9aaab8', 10); } return; }
   slot.cull = !on; if (!on) return;
   // 畫面左右＝世界 cos − sin
-  slot.face = player ? (entity.face || 1) : Math.cos(entity.ang || 0) - Math.sin(entity.ang || 0) >= 0 ? 1 : -1;
-  if (entity.E?.flip) slot.face *= -1;
+  // 朝向加上遲滯與最短維持時間，避免接近正上／正下移動時左右來回翻面
+  if (player) slot.face = entity.face || 1;
+  else {
+    let sx; if (G.npcs?.includes(entity)) { const d = Math.hypot(G.P.x - entity.x, G.P.y - entity.y); sx = d < 320 ? (G.P.x - entity.x) - (G.P.y - entity.y) : 0; } else sx = Math.cos(entity.ang || 0) - Math.sin(entity.ang || 0);
+    let want = entity._face || 1; if (Math.abs(sx) > .3 * (G.npcs?.includes(entity) ? 40 : 1)) want = sx > 0 ? 1 : -1;
+    if (want !== entity._face && (entity._faceAt === undefined || G.t - entity._faceAt > .22)) { entity._face = want; entity._faceAt = G.t; }
+    slot.face = (entity._face || 1) * (entity.E?.flip ? -1 : 1);
+  }
   const scale = zoom * slot.pixelToWorld, r = slot.rect();
   ellipse(x, y + 2 * zoom, (entity.r || 22) * zoom * .85, (entity.r || 22) * zoom * .42, '#0a151855');
   ctx.save(); if (entity.dead || player && G.P.iframe > 0 && G.P.dodgeT <= 0) ctx.globalAlpha = .5;
-  if (r.valid !== false && r.y >= 0) { const dx = x - r.w * scale / 2, dy = y - (r.h - slot.foot) * scale; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale);
+  if (r.valid !== false && r.y >= 0) { const dx = Math.round((x - r.w * scale / 2) * dpr) / dpr, dy = Math.round((y - (r.h - slot.foot) * scale) * dpr) / dpr; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale);
     if (!player && entity.flash > 0 && !entity.dead) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, entity.flash / .12) * .7; ctx.drawImage(G.atlas.sheet, r.x, r.y, r.w, r.h, dx, dy, r.w * scale, r.h * scale); } }
   ctx.restore();
 }
@@ -315,7 +321,7 @@ R.render = () => {
     ctx.globalAlpha = .35; ellipse(x, y, r * 1.9, r * 1.9, c); ctx.globalAlpha = 1; ellipse(x, y, r, r, c); ellipse(x, y, r * .45, r * .45, '#ffffffcc'); }
   mark('proj'); effects(); mark('fx');
   for (const e of G.enemies) if (!e.dead && !e.gone && (e.hp < e.maxHp || e.elite || e.boss || e.aggro)) { const [x, y] = coord(e.x, e.y); if (!visible(x, y)) continue; const top = y - Math.min(145, e.E.fit * .8) * zoom - 10; ctx.fillStyle = '#111a22bb'; ctx.fillRect(x - 25, top, 50, 5); ctx.fillStyle = e.elite || e.boss ? '#dba94a' : '#cf6864'; ctx.fillRect(x - 25, top, 50 * Math.max(0, e.hp / e.maxHp), 5); if (e.poise && (e.pressure > 0 || e.brokenUntil > G.t)) { ctx.fillStyle = '#182a34'; ctx.fillRect(x - 25, top + 7, 50, 3); ctx.fillStyle = '#7feaff'; ctx.fillRect(x - 25, top + 7, 50 * (e.brokenUntil > G.t ? 1 : Math.min(1, e.pressure / e.poise)), 3); } label(`Lv${e.lv} ${e.E.name}${e.brokenUntil > G.t ? ' · 破勢' : e.state === 'recover' ? ' · 硬直' : ''}`, x, top - 5, e.elite || e.boss ? '#e7c98d' : '#dce7e8', 10); }
-  for (const n of G.npcs || []) { const [x, y] = coord(n.x, n.y); if (!visible(x, y)) continue; label(n.name, x, y - 108 * zoom, '#9dd9e3'); label(n.role, x, y - 92 * zoom, '#b9c8ce', 10); }
+  for (const n of G.npcs || []) { const [x, y] = coord(n.x, n.y); if (!visible(x, y)) continue; label(n.name, x, y - 172 * zoom, '#9dd9e3'); label(n.role, x, y - 158 * zoom, '#b9c8ce', 10); }
   for (const w of [...WAYPOINTS, ...OUTPOSTS.filter(o => !WAYPOINTS.some(p => p.id === o.id))]) { const px = (w.x + .5) * TILE, py = (w.y + .5) * TILE, [x, y] = coord(px, py); if (!visible(x, y, 80)) continue; groundRing(px, py, 32, G.S.wp[w.id] ? '#84d2e1' : '#7c8789'); label(w.name, x, y - 30, '#b9e2e4', 10); }
   for (const text of G.texts) { const [x, y0] = coord(text.x, text.y), y = y0 - lift(text.h || 0); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - text.t); const pop = text.t < .12 ? 1 + (.12 - text.t) * 4 : 1; label(String(text.v ?? text.text ?? '') + (text.big && !text.label ? '!' : ''), x, y - text.t * 35, text.c, Math.round((text.big ? text.label ? 22 : 28 : 17) * pop)); ctx.restore(); }
   if (P.hurtT > 0) { ctx.fillStyle = `rgba(180,36,28,${P.hurtT * .35})`; ctx.fillRect(0, 0, vw, vh); }

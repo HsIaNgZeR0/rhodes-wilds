@@ -169,7 +169,7 @@ G.init = async () => {
   G.refreshStats(); G.P.hp = G.st.maxHp;
   await G.loadOp(G.S.op);
   G.npcs = placeCampNpcs(G.world); installCamp(G);
-  for (const n of G.npcs) { G.atlas.create(`assets/op/${n.ch}/`, 'build_' + n.ch, { fit: 120, anim: ['Relax', 'Idle'] }).then(s => n.sk = s).catch(e => console.warn(`${n.name}模型載入失敗`, e)); }
+  for (const n of G.npcs) { G.atlas.create(`assets/op/${n.ch}/`, 'build_' + n.ch, { fit: opFit(n.ch), anim: ['Relax', 'Idle'], anchorRoot: true }).then(s => n.sk = s).catch(e => console.warn(`${n.name}模型載入失敗`, e)); }
   G.syncPets();
   G.buildMinimap();
   if (!G.S.bounties.length) G.newBounties();
@@ -181,11 +181,16 @@ G.refreshStats = () => { const old = G.st; G.st = G.stats(); if (G.P && old) G.P
 G.loadOp = async (id) => {
   const P = G.P; P.battle?.dispose(); P.walk?.dispose(); P.battle = P.walk = null;
   const [b, w] = await Promise.all([
-    G.atlas.create(`assets/op/${id}/`, id, { fit: 138, anim: 'Idle', anchorRoot: true }),
-    G.atlas.create(`assets/op/${id}/`, 'build_' + id, { fit: 138, anim: 'Move', anchorRoot: true })]);
+    G.atlas.create(`assets/op/${id}/`, id, { fit: opFit(id), anim: 'Idle', anchorRoot: true }),
+    G.atlas.create(`assets/op/${id}/`, 'build_' + id, { fit: opFit(id), anim: 'Move', anchorRoot: true })]);
   P.battle = b; P.walk = w; w.visible = false;
 };
 G.switchOp = async id => { if (G.S.op === id) return; G.clearActions(); G.S.op = id; G.linkEquip(); G.buffs = []; G.refreshStats(); await G.loadOp(id); G.msg(`切換幹員：${OPS[id].name}`, '#7fd4ff'); };
+
+// ───────── 角色比例 ─────────
+// 依 PRTS 幹員檔案身高（公分）換算畫面高度，所有幹員與營地 NPC 共用同一比例；人形敵人以成人身高（約 170 公分）為準。
+const CM = .9, HEIGHT_CM = { char_002_amiya: 142, char_010_chen: 168, char_102_texas: 161, char_263_skadi: 166, char_003_kalts: 169, char_181_flower: 158, char_235_jesica: 147, char_2014_nian: 165, char_103_angel: 162, char_122_beagle: 154, char_385_finlpp: 155, char_150_snakek: 148, char_126_shotst: 164, char_196_sunbr: 155 };
+const opFit = id => Math.round((HEIGHT_CM[id] || 160) * CM), HUMAN_ENEMY = 1.1;
 
 // ───────── 輸入 ─────────
 const keys = {}; const mouse = { x: 0, y: 0, down: false };
@@ -495,7 +500,7 @@ G.spawnEnemy = (id, x, y, lv, o = {}) => {
   if (o.elite) en.affix = pick(['迅捷', '堅韌', '狂暴', '冰霜', '吸血']);
   if (en.affix === '堅韌') { en.maxHp *= 1.6; en.hp = en.maxHp; } if (en.affix === '狂暴') en.atk *= 1.4;
   G.enemies.push(en);
-  G.atlas.create(E.dir ? `assets/${E.dir}/${E.spine}/` : `assets/enemy/${id}/`, E.dir ? E.spine : id, { fit: E.fit * (o.elite ? 1.18 : 1), anim: ['Idle', 'Default'] }).then(sk => { if (en.gone) { sk.dispose(); return; } en.sk = sk; en.ready = true; }).catch(() => { en.ready = true; });
+  G.atlas.create(E.dir ? `assets/${E.dir}/${E.spine}/` : `assets/enemy/${id}/`, E.dir ? E.spine : id, { fit: E.fit * (E.animal ? 1 : HUMAN_ENEMY) * (o.elite ? 1.18 : 1), anim: ['Idle', 'Default'] }).then(sk => { if (en.gone) { sk.dispose(); return; } en.sk = sk; en.ready = true; }).catch(() => { en.ready = true; });
   return en;
 };
 G.killEnemy = en => {
@@ -560,8 +565,10 @@ function updateEnemy(en, dt) {
   if (en.aggro) {
     if (en.boss && en.mcd <= 0 && en.state === 'idle') { bossMech(en); en.mcd = en.E.mech === 'frstar' ? 5 : en.E.mech === 'charge' ? 4.5 : 6; if (en.dashW > 0) return; }
     const reach = E.range || (en.r + P.r + 26);
-    if (d > reach * .92) { mvx = (P.x - en.x) / Math.max(1, d); mvy = (P.y - en.y) / Math.max(1, d); }
-    else if (E.range && d < reach * .45) { mvx = -(P.x - en.x) / Math.max(1, d); mvy = -(P.y - en.y) / Math.max(1, d); }
+    if (d > reach * .98) en.chase = true; else if (d < reach * .82) en.chase = false;
+    if (E.range) { if (d < reach * .45) en.back = true; else if (d > reach * .62) en.back = false; }
+    if (en.chase) { mvx = (P.x - en.x) / Math.max(1, d); mvy = (P.y - en.y) / Math.max(1, d); }
+    else if (E.range && en.back) { mvx = -(P.x - en.x) / Math.max(1, d); mvy = -(P.y - en.y) / Math.max(1, d); }
     if (en.style.flank && en.cd > .2 && d > reach && d < 260) { const side = Math.sin(en.hx) >= 0 ? 1 : -1, dx = mvx, dy = mvy; mvx += -dy * .7 * side; mvy += dx * .7 * side; }
     if (E.range && d > reach * .45 && d < reach && en.cd > .2) { const a = Math.atan2(P.y - en.y, P.x - en.x) + Math.PI / 2, side = Math.sin(en.hx) >= 0 ? 1 : -1; mvx = Math.cos(a) * .55 * side; mvy = Math.sin(a) * .55 * side; }
     if (d <= reach && en.cd <= 0 && en.state === 'idle') {
@@ -592,10 +599,11 @@ function updateEnemy(en, dt) {
   } else if (mvx || mvy) {
     // 敵人互相推開
     for (const o of G.enemies) { if (o === en || o.dead) continue; const dd = dist(o, en); if (dd < en.r + o.r && dd > 0) { mvx += (en.x - o.x) / dd * .6; mvy += (en.y - o.y) / dd * .6; } }
-    moveEnt(en, mvx * spd * dt, mvy * spd * dt);
-    en.ang = Math.atan2(mvy, mvx);
+    moveEnt(en, mvx * spd * dt, mvy * spd * dt); en.idleT = 0;
+    // 朝向平滑轉動，避免推擠時角度亂跳
+    const want = Math.atan2(mvy, mvx), diff = ((want - (en.ang || 0) + Math.PI * 3) % (Math.PI * 2)) - Math.PI; en.ang = (en.ang || 0) + diff * Math.min(1, dt * 10);
     en.sk?.play(['Move_Loop', 'Move', 'Run_Loop', 'Run'], true);
-  } else if (en.sk && !en.sk.cur.endsWith('#')) en.sk.play(['Idle', 'Default']);
+  } else if (en.sk && !en.sk.cur.endsWith('#') && (en.idleT = (en.idleT || 0) + dt) > .18) en.sk.play(['Idle', 'Default']);
 }
 function bossMech(en) {
   const P = G.P, m = en.E.mech;
