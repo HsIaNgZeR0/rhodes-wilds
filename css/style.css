@@ -347,3 +347,7 @@ body.touch button,body.touch .slot,body.touch [data-a]{min-height:32px}
 .maplegend i{width:12px;height:12px;display:inline-block}.lg-wp{background:#3fa9d6;transform:rotate(45deg);outline:2px solid #e9fbff}.lg-op{background:#6dd58f;clip-path:polygon(50% 0,100% 100%,0 100%)}.lg-off{border:2px solid #8a979b;transform:rotate(45deg)}.lg-boss{border:2px solid #ee7c6c;border-radius:50%}
 /* 釀藥次分類不與服務主分類疊在同一個固定位置。 */
 .brew-tabs{position:static;background:transparent;padding:4px 0 10px;border-bottom:1px solid var(--line)}
+/* 面板開啟時世界已暫停，避免全畫面模糊持續佔用 GPU。 */
+#modal{backdrop-filter:none;background:rgba(5,8,12,.78)}
+.camp-card,.food,.pet,.opcard{content-visibility:auto;contain-intrinsic-size:auto 140px}
+.grid>.cell{content-visibility:auto;contain-intrinsic-size:auto 64px}

@@ -109,20 +109,21 @@ UI.tick = (dt = 1 / 60) => {
   });
   // 首領血條
   const boss = G.enemies.find(e => e.boss && !e.dead && e.aggro);
-  $('#bossbar').style.display = boss ? 'block' : 'none';
-  if (boss) { $('#bossbar .bn').textContent = `Lv${boss.lv}　${boss.E.name}`; setBar('.bar.boss', boss.hp, boss.maxHp, `${Math.ceil(boss.hp)} / ${boss.maxHp}`); }
+  setHudStyle($('#bossbar'), 'display', boss ? 'block' : 'none');
+  if (boss) { setHudText($('#bossbar .bn'), `Lv${boss.lv}　${boss.E.name}`); setBar('.bar.boss', boss.hp, boss.maxHp, `${Math.ceil(boss.hp)} / ${boss.maxHp}`); }
   // 區域橫幅
   const zb = G.zoneBanner, zbe = $('#zonebanner');
-  if (zb && G.t - zb.t < 3.2) { zbe.style.opacity = Math.min(1, (3.2 - (G.t - zb.t)) / .8); setHudHtml('#zonebanner', `<div>${zb.name}</div><small>${ZONES.find(z => z.name === zb.name).safe ? '安全區域' : `建議等級 ${zb.lv[0]}–${zb.lv[1]}`}</small>`); } else zbe.style.opacity = 0;
+  if (zb && G.t - zb.t < 3.2) { setHudStyle(zbe, 'opacity', Math.min(1, (3.2 - (G.t - zb.t)) / .8).toFixed(2)); setHudHtml('#zonebanner', `<div>${zb.name}</div><small>${ZONES.find(z => z.name === zb.name).safe ? '安全區域' : `建議等級 ${zb.lv[0]}–${zb.lv[1]}`}</small>`); } else setHudStyle(zbe, 'opacity', 0);
   // 追蹤
   const story = G.STORY[S.story];
   setHudHtml('#tracker', `<div class="tk-h">主線</div><div class="tk-story">${esc(story.t)}</div><div class="tk-h">委託</div>` + S.bounties.map(b => `<div class="tk ${b.have >= b.n ? 'done' : ''}">${esc(G.bountyText(b))} <b>${b.have}/${b.n}</b></div>`).join(''));
   // 訊息
   setHudHtml('#log', G.msgs.filter(m => G.t - m.t < 4).map(m => `<div style="color:${m.c};opacity:${Math.min(1, 4 - (G.t - m.t))}">${esc(m.text)}</div>`).join(''));
   // 提示
-  const n = G.nearNpc(); $('#prompt').style.display = P.dead ? 'block' : 'none';
+  const n = G.nearNpc();
   if (!P.dead && !UI.cur && (G._hintT = (G._hintT || 0) + 1) % 3 === 0) { const herb = G.nearHerb?.(); const ci = G.world.chests.findIndex((c, i) => Math.hypot((c.x + .5) * 64 - P.x, (c.y + .5) * 64 - P.y) < 110 && !G.chestOpen(i)); UI._hint = n ? `<small>按 F 與${n.name}對話</small>` : herb ? `<small>按 F 採集藥草（帶回調香師釀藥）</small>` : ci >= 0 ? `<small>按 F 打開${G.world.chests[ci].rare ? '稀有' : ''}補給箱</small>` : G.homeSpot() ? '<small>按 F 打開家園（農田／炊事台／獸欄）</small>' : ''; }
-  if (!P.dead && UI._hint && !UI.cur) { $('#prompt').style.display = 'block'; setHudHtml('#prompt', UI._hint); }
+  setHudStyle($('#prompt'), 'display', P.dead || !UI.cur && UI._hint ? 'block' : 'none');
+  if (!P.dead && UI._hint && !UI.cur) { setHudHtml('#prompt', UI._hint); }
   if (P.dead) setHudHtml('#prompt', `<div class="dead">作戰失敗</div><small>${Math.ceil(P.dead)} 秒後於營地重新部署</small>`);
   UI.blocking = !!UI.cur;
 };
@@ -134,7 +135,7 @@ function buildSkills() {
 // ───────── 面板 ─────────
 const modal = $('#modal');
 UI.toggle = name => UI.cur === name ? UI.close() : UI.openPanel(name);
-UI.openPanel = name => { if (document.pointerLockElement) document.exitPointerLock(); UI.cur = name; UI.campTab = ''; UI.campFeedback = ''; G.paused = name !== 'bag' && name !== 'home'; render(); modal.style.display = 'flex'; hideTip(); if (name.startsWith('npc_') && !G.S.intro) G.S.intro = 1; };
+UI.openPanel = name => { if (document.pointerLockElement) document.exitPointerLock(); UI.cur = name; UI.campTab = ''; UI.campFeedback = ''; G.paused = true; G.mouse.down = false; render(); modal.style.display = 'flex'; hideTip(); if (name.startsWith('npc_') && !G.S.intro) G.S.intro = 1; };
 UI.open = n => UI.openPanel(n);
 UI.close = () => { UI.destroyMap?.(); UI.destroyMap = null; UI.cur = null; G.paused = false; modal.style.display = 'none'; hideTip(); G.save(); };
 UI.onKey = (k, e) => {
@@ -172,6 +173,7 @@ function render() {
   else if (n === 'home') h = homePanel(head);
   else if (n.startsWith('outpost_')) h = outpostPanel(head, n.slice(8));
   UI.destroyMap?.(); UI.destroyMap = null;
+  h = h.replaceAll('<img ', '<img loading="lazy" decoding="async" ');
   modal.innerHTML = `<section class="panel p-${n}" role="dialog" aria-modal="true" aria-labelledby="panel-title">${h}</div></section>`;
   modal.querySelector('.p-body').scrollTop = scrollTop;
   if (n === 'help') { const pages = ['controls', 'combat', 'world', 'settings']; modal.querySelectorAll('.help > div').forEach((el, i) => el.hidden = pages[i] !== (UI.helpPage || 'controls')); }
@@ -194,8 +196,8 @@ const eqTabs = list => tabRow('bagf', UI.bagF || 'all', [['all', '全部'], ['we
 const itemCell = (it, act) => `<div class="cell r${it.rar}" data-act="${act}" data-uid="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}</div>`;
 function stashPanel(head) {
   const S = G.S, near = G.nearStash(), full = S.stashCap >= G.STASH_MAX, cost = G.stashCost();
-  const grid = (list, act, cap) => eqShown(list).map(it => itemCell(it, act)).join('') + ((UI.bagF || 'all') === 'all' ? Array(Math.max(0, cap - list.length)).fill('<div class="cell empty"></div>').join('') : '') || '<div class="empty-t">這個分類沒有裝備</div>';
-  return head('營地倉庫', '只存放裝備。點一下在背包與倉庫之間搬移') + (near ? `${eqTabs([...S.bag, ...S.stash])}<div class="stashwrap">
+  const grid = (list, act, cap) => eqShown(list).map(it => itemCell(it, act)).join('') + ((UI.bagF || 'all') === 'all' ? Array(Math.min(16, Math.max(0, cap - list.length))).fill('<div class="cell empty"></div>').join('') : '') || '<div class="empty-t">這個分類沒有裝備</div>';
+  return head('營地倉庫', '只存放裝備。點選搬移；空格為預覽，總容量以標題數字為準') + (near ? `${eqTabs([...S.bag, ...S.stash])}<div class="stashwrap">
     <div><h4>背包 <small>${S.bag.length}/${G.BAG_MAX}</small><button data-act="stallin">全部存入（未鎖定）</button></h4><div class="grid">${grid(S.bag, 'stin', G.BAG_MAX)}</div></div>
     <div><h4>倉庫 <small>${S.stash.length}/${S.stashCap}</small>${full ? '<span class="dim">已達上限</span>' : `<button data-act="stexp" ${S.gold >= cost ? '' : 'disabled'}>擴建 +50 格 · ${fmt(cost)} 幣</button>`}</h4><div class="grid">${grid(S.stash, 'stout', S.stashCap)}</div></div></div>`
     : '<div class="detail hint">倉庫只能在羅德島前進營地或已開設的前哨營地使用。</div>');
@@ -207,7 +209,7 @@ function bagPanel(n, head) {
   const eq = SLOTS.map(([s, nm]) => { const it = S.equip[s]; return `<div class="eq-slot ${it ? 'r' + it.rar : ''}" data-eq="${s}" ${it ? `data-tip="item:${it.uid}"` : ''}>${it ? `<img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}` : `<span>${nm}</span>`}</div>`; }).join('');
   const stats = [['生命上限', st.maxHp], ['攻擊力', st.atk], ['防禦力', st.def], ['法術抗性', st.res], ['暴擊率', st.crit.toFixed(1) + '%'], ['暴擊傷害', Math.round(st.critDmg) + '%'], ['攻擊間隔', st.interval.toFixed(2) + 's'], ['移動速度', Math.round(st.move)], ['技力回復', st.spRegen.toFixed(1) + '/s'], ['生命竊取', st.leech.toFixed(1) + '%'], ['物理強度', '+' + st.physP.toFixed(1) + '%'], ['法術強度', '+' + st.artsP.toFixed(1) + '%'], ['物理穿透', st.physPen.toFixed(1) + '%'], ['法術穿透', Math.round(st.artsPen)], ['傷害減免', st.dr.toFixed(1) + '%'], ['冷卻縮減', st.cdr.toFixed(1) + '%'], ['受到治療', '+' + Math.round(st.healIn) + '%'], ['稀有掉落', '+' + Math.round(st.mf) + '%'], ['龍門幣掉落', '+' + Math.round(st.gold) + '%']];
   const bf = UI.bagF || 'all', shown = eqShown(S.bag), bagTabs = eqTabs(S.bag);
-  const bag = shown.map(it => `<div class="cell r${it.rar} ${sel === it.uid ? 'sel' : ''}" data-item="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}${!G.eqOf(it) || G.itemScore(it) > G.itemScore(G.eqOf(it)) ? '<i class="up">▲</i>' : ''}</div>`).join('') + (bf === 'all' ? Array(Math.max(0, G.BAG_MAX - S.bag.length)).fill('<div class="cell empty"></div>').join('') : '');
+  const bag = UI.bagPage === 'items' ? '' : shown.map(it => `<div class="cell r${it.rar} ${sel === it.uid ? 'sel' : ''}" data-item="${it.uid}" data-tip="item:${it.uid}"><img src="${UI.iconOf(G.base(it), it)}">${it.plus ? `<b class="plus">+${it.plus}</b>` : ''}${it.lock ? '<i class="lk">🔒</i>' : ''}${!G.eqOf(it) || G.itemScore(it) > G.itemScore(G.eqOf(it)) ? '<i class="up">▲</i>' : ''}</div>`).join('') + (bf === 'all' ? Array(Math.max(0, G.BAG_MAX - S.bag.length)).fill('<div class="cell empty"></div>').join('') : '');
   // 素材與消耗品分類與排序
   const stCat = k => { const c = CONSUM[k]; if (c?.grp) return c.grp; if (c?.food || FOODS[k]) return 'food'; if (c?.xp) return 'xp'; if (c?.cage || k === 'feed') return 'hunt'; if (MATS[k]?.brewing) return 'herb'; if (MATS[k]?.col) return 'col'; if (k.startsWith('seed_') || CROPS[k]) return 'farm'; return 'mat'; };
   const CAT_ORDER = ['heal', 'buff', 'special', 'food', 'hunt', 'farm', 'xp', 'herb', 'mat'];
@@ -217,7 +219,7 @@ function bagPanel(n, head) {
   const ssort = { def: (a, b) => CAT_ORDER.indexOf(stCat(a[0])) - CAT_ORDER.indexOf(stCat(b[0])) || val(a[0]) - val(b[0]), n: (a, b) => b[1] - a[1], val: (a, b) => val(b[0]) - val(a[0]), name: (a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]), 'zh-Hant') }[ss];
   const stTabs = tabRow('stf', sf, [['all', '全部'], ['heal', '回復'], ['buff', '作戰'], ['special', '特殊'], ['food', '料理'], ['hunt', '狩獵'], ['farm', '種植'], ['xp', '經驗'], ['herb', '藥草與製藥'], ['col', '收藏'], ['mat', '素材']], v => v === 'all' ? own.length : own.filter(([k]) => stCat(k) === v).length)
     + sortRow('stack', ss, [['def', '依分類'], ['n', '數量'], ['val', '價值'], ['name', '名稱']]);
-  const stacks = own.filter(([k]) => sf === 'all' || stCat(k) === sf).sort(ssort).map(([k, v]) => `<div class="cell st" data-stack="${k}" data-tip="stack:${k}"><img src="${iconId(k)}"><span class="n">${v}</span></div>`).join('');
+  const stacks = UI.bagPage !== 'items' ? '' : own.filter(([k]) => sf === 'all' || stCat(k) === sf).sort(ssort).map(([k, v]) => `<div class="cell st" data-stack="${k}" data-tip="stack:${k}"><img src="${iconId(k)}"><span class="n">${v}</span></div>`).join('');
   let side = '';
   const it = S.bag.find(x => x.uid === sel) || Object.values(S.equip).find(x => x?.uid === sel);
   if (forge) side = forgeSide(it);
@@ -305,7 +307,28 @@ function helpPanel(head) {
 // 家園：農田／炊事台／獸欄
 UI.htab = 'farm';
 // 家園面板開著時每秒更新倒數（不依賴遊戲主迴圈）
-setInterval(() => { if (UI.cur === 'home' && !document.querySelector('#modal:active')) rerender(); }, 1000);
+// 倒數只更新文字與進度，成熟／產出狀態改變才重建面板。
+function refreshHomeTimers() {
+  if (UI.cur !== 'home') return;
+  if (UI.htab === 'farm') {
+    for (const el of modal.querySelectorAll('.plot[data-i]')) {
+      const p = G.S.plots[+el.dataset.i]; if (!p) continue;
+      const C = CROPS[p.crop], left = C.grow - (Date.now() - p.t0) / 1000;
+      if (el.classList.contains('ready') !== (left <= 0)) { rerender(); return; }
+      setHudText(el.querySelector('small'), left <= 0 ? '可收成' : mt(left));
+      setHudStyle(el.querySelector('.pbar'), 'width', Math.max(0,Math.min(100,100-left/C.grow*100)).toFixed(1)+'%');
+    }
+  } else if (UI.htab === 'pen') {
+    for (const el of modal.querySelectorAll('[data-pet-time]')) {
+      const p = G.S.pets[+el.dataset.petTime]; if (!p) continue;
+      const n = G.petReady(p);
+      if (+el.dataset.ready !== n) { rerender(); return; }
+      setHudText(el, n ? '已累積 '+n+' 次產出' : '下次產出 '+mt((G.PET_PERIOD-(Date.now()-p.t)%G.PET_PERIOD)/1000));
+    }
+  }
+}
+UI.refreshHomeTimers = refreshHomeTimers;
+setInterval(refreshHomeTimers,1000);
 const mt = s => { s = Math.max(0, Math.ceil(s)); return s >= 60 ? `${Math.floor(s / 60)}分${s % 60 ? (s % 60) + '秒' : ''}` : s + '秒'; };
 function homePanel(head) {
   const S = G.S, tab = UI.htab;
@@ -320,7 +343,7 @@ function homePanel(head) {
   } else if (tab === 'cook') {
     body = `<div class="hint">吃下料理回復 25% 生命，並在 10 分鐘內獲得效果（同時只能有一種）。做好的料理放在消耗品裡，可以放進腰包。</div><div class="hint">高級料理（部族狂歡晚宴、炎國菜肉酮等）請找營地的<b>古米</b>。</div><div class="foods">${Object.entries(FOODS).filter(([, f]) => !f.chef).map(([id, f]) => { const ok = G.canCook(id); return `<div class="food ${ok ? '' : 'no'}"><img src="${IC(f.icon)}"><div><b>${f.name}</b><small>${f.t}</small><div class="cost">${Object.entries(f.need).map(([k, v]) => `<span class="mat ${(S.stack[k] || 0) >= v ? '' : 'no'}"><img src="${iconId(k)}">${MATS[k]?.name || k} ${S.stack[k] || 0}/${v}</span>`).join('')}</div></div><span>持有 ${S.stack[id] || 0}</span><button data-act="cook" data-f="${id}" data-n="1" ${ok ? '' : 'disabled'}>烹飪</button><button data-act="cook" data-f="${id}" data-n="5" ${ok ? '' : 'disabled'}>×5</button></div>`; }).join('')}</div>`;
   } else {
-    const pets = S.pets.map((p, i) => { const A = ANIMALS[p.id], n = G.petReady(p), left = (G.PET_PERIOD - (Date.now() - p.t) % G.PET_PERIOD) / 1000; return `<div class="pet"><img src="${IC(A.icon)}"><div><b>${A.name}</b><small>產出：${A.out.map(([m]) => MATS[m]?.name || m).join('、')}</small><small>${n ? `已累積 ${n} 次產出` : `下次產出 ${mt(left)}`}${p.fed ? '　<b style="color:#6dff8f">已餵食（下一批 +1）</b>' : ''}　親密度 ${p.love || 0}（產出 +${Math.round((p.love || 0) / 2)}%）</small></div><button data-act="feed" data-i="${i}" ${p.fed || !(S.stack.feed > 0) ? 'disabled' : ''}>餵食</button><button data-act="release" data-i="${i}" class="warn">${UI.relConfirm === i ? '確定放生？' : '放生'}</button></div>`; }).join('') || '<div class="hint">獸欄還是空的。在野外把狩獵物打虛弱後按 <kbd>G</kbd> 使用捕獵籠（大型狩獵物會自動用高級捕獵籠）。捕獵籠向營地的<b>流星</b>購買。</div>';
+    const pets = S.pets.map((p, i) => { const A = ANIMALS[p.id], n = G.petReady(p), left = (G.PET_PERIOD - (Date.now() - p.t) % G.PET_PERIOD) / 1000; return `<div class="pet"><img src="${IC(A.icon)}"><div><b>${A.name}</b><small>產出：${A.out.map(([m]) => MATS[m]?.name || m).join('、')}</small><small><span data-pet-time="${i}" data-ready="${n}">${n ? `已累積 ${n} 次產出` : `下次產出 ${mt(left)}`}</span>${p.fed ? '　<b style="color:#6dff8f">已餵食（下一批 +1）</b>' : ''}　親密度 ${p.love || 0}（產出 +${Math.round((p.love || 0) / 2)}%）</small></div><button data-act="feed" data-i="${i}" ${p.fed || !(S.stack.feed > 0) ? 'disabled' : ''}>餵食</button><button data-act="release" data-i="${i}" class="warn">${UI.relConfirm === i ? '確定放生？' : '放生'}</button></div>`; }).join('') || '<div class="hint">獸欄還是空的。在野外把狩獵物打虛弱後按 <kbd>G</kbd> 使用捕獵籠（大型狩獵物會自動用高級捕獵籠）。捕獵籠向營地的<b>流星</b>購買。</div>';
     body = `<div class="hrow"><button data-act="collect" class="big">收集產物</button><span class="hint">每隻每 5 分鐘產出一次（最多累積 6 次）。馴獸口糧 ${S.stack.feed || 0}：餵食後下一批多一份並提升親密度。口糧與擴建找營地的<b>蛇屠箱</b>，捕獵籠找<b>流星</b>。</span></div><div class="pets">${pets}</div>`;
   }
   return head('家園', '營地西南方的小小家園') + tabs + body;

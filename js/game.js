@@ -755,12 +755,12 @@ function loop(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   G.step(dt);
   // 暫停面板的背景只在進入、縮放尺寸或角色快照完成時重畫。
-  if (!G.paused || !G._renderPaused || R.dirty) G.render();
+  if (!document.hidden && (!G.paused || !G._renderPaused || R.dirty)) G.render();
   G._renderPaused = G.paused;
   requestAnimationFrame(loop);
 }
 G.step = dt => {
-  if (G.paused) { G.atlas.update(0); return; }
+  if (G.paused || document.hidden) return;
   G.t += dt; const P = G.P, st = G.st;
   // 增益到期
   const nb = G.buffs.filter(b => b.until > G.t); if (nb.length !== G.buffs.length) { G.buffs = nb; G.refreshStats(); }

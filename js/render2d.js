@@ -85,8 +85,19 @@ R.mouseWorld = (x, y) => toWorld(x - ox, y - oy);
 R.project = (x, y, height = 0) => { const p = coord(x, y); p[1] -= height * TILE * zoom; return [...p, visible(...p)]; };
 
 function ellipse(x, y, rx, ry, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); }
-function label(text, x, y, color = '#dce7e8', size = 12) {
-  ctx.font = `600 ${size}px system-ui`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#0b131cdd'; ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+// 固定名牌只光柵化一次；傷害數字不放入快取，避免擠掉常用文字。
+const labelCache = new Map();
+function label(text, x, y, color = '#dce7e8', size = 12, cache = true) {
+  const font = `600 ${size}px system-ui`;
+  if (!cache) { ctx.font=font;ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#0b131cdd';ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y);return; }
+  const key = size+'|'+color+'|'+text; let item = labelCache.get(key);
+  if (!item) {
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d'),scale=2;
+    g.font=font; const w=Math.ceil(g.measureText(text).width+8),h=Math.ceil(size*1.7+8),base=size+4;
+    canvas.width=w*scale;canvas.height=h*scale;g.scale(scale,scale);g.font=font;g.textAlign='center';g.lineWidth=3;g.strokeStyle='#0b131cdd';g.strokeText(text,w/2,base);g.fillStyle=color;g.fillText(text,w/2,base);
+    item={canvas,w,h,base};labelCache.set(key,item);if(labelCache.size>256)labelCache.delete(labelCache.keys().next().value);
+  }
+  ctx.drawImage(item.canvas,x-item.w/2,y-item.base,item.w,item.h);
 }
 
 // 新地區沿用共用的平面布景形狀，造型在首次可見時快取。
@@ -322,8 +333,8 @@ R.render = () => {
   for (const e of G.enemies) if (!e.dead && !e.gone && (e.hp < e.maxHp || e.elite || e.boss || e.aggro)) { const [x, y] = coord(e.x, e.y); if (!visible(x, y)) continue; const top = y - Math.min(170, e.fitPx || e.E.fit * .8) * zoom - 10; ctx.fillStyle = '#111a22bb'; ctx.fillRect(x - 25, top, 50, 5); ctx.fillStyle = e.elite || e.boss ? '#dba94a' : '#cf6864'; ctx.fillRect(x - 25, top, 50 * Math.max(0, e.hp / e.maxHp), 5); if (e.poise && (e.pressure > 0 || e.brokenUntil > G.t)) { ctx.fillStyle = '#182a34'; ctx.fillRect(x - 25, top + 7, 50, 3); ctx.fillStyle = '#7feaff'; ctx.fillRect(x - 25, top + 7, 50 * (e.brokenUntil > G.t ? 1 : Math.min(1, e.pressure / e.poise)), 3); } label(`Lv${e.lv} ${e.E.name}${e.brokenUntil > G.t ? ' · 破勢' : e.state === 'recover' ? ' · 硬直' : ''}`, x, top - 5, e.elite || e.boss ? '#e7c98d' : '#dce7e8', 10); }
   for (const n of G.npcs || []) { const [x, y] = coord(n.x, n.y); if (!visible(x, y)) continue; label(n.name, x, y - 172 * zoom, '#9dd9e3'); label(n.role, x, y - 158 * zoom, '#b9c8ce', 10); }
   for (const w of [...WAYPOINTS, ...OUTPOSTS.filter(o => !WAYPOINTS.some(p => p.id === o.id))]) { const px = (w.x + .5) * TILE, py = (w.y + .5) * TILE, [x, y] = coord(px, py); if (!visible(x, y, 80)) continue; groundRing(px, py, 32, G.S.wp[w.id] ? '#84d2e1' : '#7c8789'); label(w.name, x, y - 30, '#b9e2e4', 10); }
-  for (const text of G.texts) { const [x, y0] = coord(text.x, text.y), y = y0 - lift(text.h || 0); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - text.t); const pop = text.t < .12 ? 1 + (.12 - text.t) * 4 : 1; label(String(text.v ?? text.text ?? '') + (text.big && !text.label ? '!' : ''), x, y - text.t * 35, text.c, Math.round((text.big ? text.label ? 22 : 28 : 17) * pop)); ctx.restore(); }
+  for (const text of G.texts) { const [x, y0] = coord(text.x, text.y), y = y0 - lift(text.h || 0); ctx.save(); ctx.globalAlpha = Math.max(0, 1 - text.t); const pop = text.t < .12 ? 1 + (.12 - text.t) * 4 : 1; label(String(text.v ?? text.text ?? '') + (text.big && !text.label ? '!' : ''), x, y - text.t * 35, text.c, Math.round((text.big ? text.label ? 22 : 28 : 17) * pop), false); ctx.restore(); }
   if (P.hurtT > 0) { ctx.fillStyle = `rgba(180,36,28,${P.hurtT * .35})`; ctx.fillRect(0, 0, vw, vh); }
-  mark('labels'); R.metrics = { drawMs: performance.now() - started, visibleItems: queue.length, atlasSlots: G.atlas.slots.length, groundChunks: ground.cache.size };
+  mark('labels'); R.metrics = { drawMs: performance.now() - started, visibleItems: queue.length, atlasSlots: G.atlas.slots.length, groundChunks: ground.cache.size, cachedLabels: labelCache.size };
   R.dirty = false;
 };

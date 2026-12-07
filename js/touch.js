@@ -78,7 +78,7 @@ function setup() {
     const hint = G.P && !G.P.dead && !G.ui?.cur ? (G.ui?._hint || '') : '';
     const label = hint.replace(/<[^>]+>/g, '').replace(/^按 F ?/, '').slice(0, 10);
     if (label !== last) { last = label; act.classList.toggle('show', !!label); act.querySelector('span').textContent = label || '互動'; }
-    const P = G.P; cap.classList.toggle('show', !!P && !P.dead && !G.ui?.cur && G.enemies.some(e => e.E.animal && !e.dead && e.ready && Math.hypot(e.x - P.x, e.y - P.y) < 260));
+    const P = G.P, showCapture = !!P && !P.dead && !G.ui?.cur && G.enemies.some(e => e.E.animal && !e.dead && e.ready && Math.hypot(e.x - P.x, e.y - P.y) < 260); if (cap.classList.contains('show') !== showCapture) cap.classList.toggle('show', showCapture);
     if (G.ui?.cur && jid !== null) rest();
     requestAnimationFrame(tick);
   };

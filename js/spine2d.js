@@ -93,7 +93,7 @@ export class SpineAtlas {
     return slot;
     });
   }
-  update(dt) { this.elapsed = (this.elapsed || 0) + dt; const shown = this.slots.reduce((n, s) => n + (s.visible && !s.cull ? 1 : 0), 0); if (this.drawn && this.elapsed < (shown <= 48 ? 1 / 61 : 1 / 40)) return; dt = this.elapsed; this.elapsed = 0; this.drawn = true;
+  update(dt) { this.elapsed = (this.elapsed || 0) + dt; const shown = this.slots.reduce((n, s) => n + (s.visible && !s.cull ? 1 : 0), 0); if (this.drawn && this.elapsed < (shown <= 48 ? 1 / 30 : 1 / 24)) return; dt = this.elapsed; this.elapsed = 0; this.drawn = true;
     for (const s of this.slots) s.st.update(dt);
     if (this.snapshotPending) return;
     const gl = this.gl, r = this.renderer;
