@@ -21,7 +21,6 @@ kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid #555;bo
 #loading p{letter-spacing:8px;color:var(--d);font-size:12px;margin-top:6px}
 #loading .lbar{width:320px;height:3px;background:#222}
 #loading .lbar i{display:block;height:100%;width:0;background:var(--ac);transition:width .5s;box-shadow:0 0 10px var(--ac)}
-#start{padding:12px 48px;font-size:18px;font-weight:700;letter-spacing:4px;background:linear-gradient(#ffd35a,#d79b1a);color:#1a1408;border:0}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}

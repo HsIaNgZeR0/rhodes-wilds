@@ -84,9 +84,9 @@ function setup() {
   };
   requestAnimationFrame(tick);
 
-  // 開始作戰時嘗試全螢幕並鎖定橫向
-  document.getElementById('start')?.addEventListener('click', () => {
+  // 自動入場後，首次觸控才嘗試全螢幕與橫向（瀏覽器需要手勢）。
+  document.addEventListener('pointerdown', () => {
     const el = document.documentElement;
     (el.requestFullscreen?.({ navigationUI: 'hide' }) || Promise.resolve()).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
-  });
+  }, { once: true });
 }

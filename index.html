@@ -6,7 +6,7 @@
 <title>羅德島：荒原行者</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261207-brewing2">
+<link rel="stylesheet" href="css/style.css?v=20261207-endfield-icons1">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -14,12 +14,11 @@
 <div id="hud"></div>
 <div id="modal"></div>
 <div id="tooltip"></div>
-<div id="loading"><div class="logo"><div class="dia"></div><h1>羅德島：荒原行者</h1><p>RHODES ISLAND · WILDLANDS</p></div><div class="lbar"><i></i></div><small id="ltext">正在部署……</small>
-  <button id="start" style="display:none">開始作戰</button></div>
+<div id="loading"><div class="logo"><div class="dia"></div><h1>羅德島：荒原行者</h1><p>RHODES ISLAND · WILDLANDS</p></div><div class="lbar"><i></i></div><small id="ltext">正在部署……</small></div>
 <script src="vendor/spine-webgl-3.8.js"></script>
-<script type="importmap">{"imports":{"./js/brewing.js":"./js/brewing.js?v=20261207-brewing2","./js/touch.js":"./js/touch.js?v=20261207-brewing2","./js/player-view.js":"./js/player-view.js?v=20261207-brewing2","./js/combat.js":"./js/combat.js?v=20261207-brewing2","./js/camp.js":"./js/camp.js?v=20261207-brewing2","./js/mapview.js":"./js/mapview.js?v=20261207-brewing2","./js/render2d.js":"./js/render2d.js?v=20261207-brewing2","./js/props2d.js":"./js/props2d.js?v=20261207-brewing2","./js/spine2d.js":"./js/spine2d.js?v=20261207-brewing2",
-  "./js/game.js":"./js/game.js?v=20261207-brewing2","./js/ui.js":"./js/ui.js?v=20261207-brewing2","./js/data.js":"./js/data.js?v=20261207-brewing2",
-  "./js/world.js":"./js/world.js?v=20261207-brewing2","./js/spine.js":"./js/spine.js?v=20261207-brewing2","./js/icons.js":"./js/icons.js?v=20261207-brewing2","./js/render3d.js":"./js/render3d.js?v=20261207-brewing2"}}</script>
+<script type="importmap">{"imports":{"./js/brewing.js":"./js/brewing.js?v=20261207-endfield-icons1","./js/touch.js":"./js/touch.js?v=20261207-endfield-icons1","./js/player-view.js":"./js/player-view.js?v=20261207-endfield-icons1","./js/combat.js":"./js/combat.js?v=20261207-endfield-icons1","./js/camp.js":"./js/camp.js?v=20261207-endfield-icons1","./js/mapview.js":"./js/mapview.js?v=20261207-endfield-icons1","./js/render2d.js":"./js/render2d.js?v=20261207-endfield-icons1","./js/props2d.js":"./js/props2d.js?v=20261207-endfield-icons1","./js/spine2d.js":"./js/spine2d.js?v=20261207-endfield-icons1",
+  "./js/game.js":"./js/game.js?v=20261207-endfield-icons1","./js/ui.js":"./js/ui.js?v=20261207-endfield-icons1","./js/data.js":"./js/data.js?v=20261207-endfield-icons1",
+  "./js/world.js":"./js/world.js?v=20261207-endfield-icons1","./js/spine.js":"./js/spine.js?v=20261207-endfield-icons1","./js/icons.js":"./js/icons.js?v=20261207-endfield-icons1","./js/render3d.js":"./js/render3d.js?v=20261207-endfield-icons1"}}</script>
 <script type="module">
   import { G } from './js/game.js';
   import './js/ui.js';
@@ -28,8 +27,8 @@
   bar.style.width = '40%';
   G.init().then(() => {
     bar.style.width = '100%'; lt.textContent = '部署完成';
-    const b = document.getElementById('start'); b.style.display = 'block';
-    b.onclick = () => { document.getElementById('loading').classList.add('out'); if (!G.S.intro) G.ui.open('help'); };
+    document.getElementById('loading').remove();
+    if (!G.S.intro) { G.S.intro = 1; G.msg('部署完成 · 按 H 查看操作說明', '#a4d8ea'); G.save(); }
   }).catch(e => { lt.textContent = '載入失敗：' + e.message; console.error(e); });
 </script>
 </body>

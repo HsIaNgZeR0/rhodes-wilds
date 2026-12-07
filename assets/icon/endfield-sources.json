@@ -1,0 +1,786 @@
+{
+  "source": "明日方舟：終末地遊戲物品圖示，由華法琳 Wiki 整理；本作僅借用圖像，名稱與藥效仍為本作原創。",
+  "indexUrl": "https://warfarin.wiki/cn/items",
+  "processing": "保留原色與透明度，依 alpha > 8 裁透明留白，等比例縮至 112px 範圍，置中於 128×128 透明畫布。",
+  "assets": [
+    {
+      "gameId": "herb_yarrow",
+      "icon": "ef_item_plant_grass_1",
+      "sourceName": "锦草 材料",
+      "sourceId": "item_plant_grass_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_grass_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_grass_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        16,
+        22,
+        238,
+        248
+      ],
+      "sourceSha256": "d012691b4c3e102c44a9cba52f0240daef84c9361b2b200acf17aed1afe4717f"
+    },
+    {
+      "gameId": "herb_sandroot",
+      "icon": "ef_item_plant_sp_3",
+      "sourceName": "琼叶参 材料",
+      "sourceId": "item_plant_sp_3",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_sp_3",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_sp_3.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        38,
+        12,
+        233,
+        239
+      ],
+      "sourceSha256": "cfb6639d4d633d1c59650495a8a614bafbc8a84ceedf29f07d7248aa3e74b6c3"
+    },
+    {
+      "gameId": "herb_moss",
+      "icon": "ef_item_drop_babyents_1",
+      "sourceName": "柔嫩苔藓 材料",
+      "sourceId": "item_drop_babyents_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_drop_babyents_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_drop_babyents_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        39,
+        22,
+        230,
+        227
+      ],
+      "sourceSha256": "2ba664d03ba70dd514caeee75660c7d7cdd9585d0038552d58b8a00273871d9d"
+    },
+    {
+      "gameId": "herb_bluecap",
+      "icon": "ef_item_plant_mushroom_2_2",
+      "sourceName": "星门菌 材料",
+      "sourceId": "item_plant_mushroom_2_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_mushroom_2_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_mushroom_2_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        39,
+        31,
+        236,
+        227
+      ],
+      "sourceSha256": "ce4e77319b28dd8db8c35d0541676d6952e73158ffe8542384abf6b8d14df48d"
+    },
+    {
+      "gameId": "herb_frostbell",
+      "icon": "ef_item_plant_crylplant_1_1",
+      "sourceName": "晶化多齿叶 材料",
+      "sourceId": "item_plant_crylplant_1_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_crylplant_1_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_crylplant_1_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        28,
+        27,
+        225,
+        235
+      ],
+      "sourceSha256": "88a27deb4d83a354ab112887360fc8d454d2d500f364f884ff19e304de1bd453"
+    },
+    {
+      "gameId": "herb_snowlichen",
+      "icon": "ef_item_plant_moss_3",
+      "sourceName": "砂叶 材料",
+      "sourceId": "item_plant_moss_3",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_moss_3",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_moss_3.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        21,
+        25,
+        234,
+        239
+      ],
+      "sourceSha256": "2b8df458d8a4e5074259fe1ad9846cc6947a87f7c24aaef5d9e6a649211f97af"
+    },
+    {
+      "gameId": "herb_sootmint",
+      "icon": "ef_item_plant_grass_2",
+      "sourceName": "芽针 材料",
+      "sourceId": "item_plant_grass_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_grass_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_grass_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        25,
+        13,
+        228,
+        228
+      ],
+      "sourceSha256": "2ef70bf9512561df2380373f53c055e852f1dee83496c9a571492af47fb3c3c6"
+    },
+    {
+      "gameId": "herb_copperbud",
+      "icon": "ef_item_plant_moss_1",
+      "sourceName": "荞花 材料",
+      "sourceId": "item_plant_moss_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_moss_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_moss_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        31,
+        21,
+        232,
+        228
+      ],
+      "sourceSha256": "b709205b37e3f067f7b1cc0e855d05cc16f56d8b9105c9509f542248cf2b7ffa"
+    },
+    {
+      "gameId": "herb_goldbloom",
+      "icon": "ef_item_plant_sp_4",
+      "sourceName": "金石稻 材料",
+      "sourceId": "item_plant_sp_4",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_sp_4",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_sp_4.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        30,
+        11,
+        241,
+        251
+      ],
+      "sourceSha256": "4fad5abf6dd6ce513e31687a9b07500c9b0bfd3caafb53ebee8091053d0bc959"
+    },
+    {
+      "gameId": "herb_thistle",
+      "icon": "ef_item_plant_grass_spc_2",
+      "sourceName": "荆刺芽针 材料",
+      "sourceId": "item_plant_grass_spc_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_grass_spc_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_grass_spc_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        25,
+        13,
+        228,
+        228
+      ],
+      "sourceSha256": "9b73e07bc0a1695ec047d195b3449b614e92179c4bb1f032d67ec75d8af789ea"
+    },
+    {
+      "gameId": "herb_saltkelp",
+      "icon": "ef_item_plant_crylplant_2_1",
+      "sourceName": "受蚀玉化叶 材料",
+      "sourceId": "item_plant_crylplant_2_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_crylplant_2_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_crylplant_2_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        18,
+        19,
+        231,
+        235
+      ],
+      "sourceSha256": "160606886c8a36dc9aa0416f76ce82e1314b221c7d733cbd60fb1b1f88d03184"
+    },
+    {
+      "gameId": "herb_mooncoral",
+      "icon": "ef_item_plant_crylplant_2_2",
+      "sourceName": "岩天使叶 材料",
+      "sourceId": "item_plant_crylplant_2_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_crylplant_2_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_crylplant_2_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        52,
+        22,
+        219,
+        220
+      ],
+      "sourceSha256": "a56280d8db7baf50ff06306e421c39a54ca7eea661b342389d9bcf0588fc87cd"
+    },
+    {
+      "gameId": "herb_reishi",
+      "icon": "ef_item_plant_mushroom_2_1",
+      "sourceName": "血菌 材料",
+      "sourceId": "item_plant_mushroom_2_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_mushroom_2_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_mushroom_2_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        39,
+        31,
+        217,
+        241
+      ],
+      "sourceSha256": "e17eec76aa5ae1ea045bc297d2d6aa6cfad7a18cb8878b4261d5fde4736128bb"
+    },
+    {
+      "gameId": "herb_cloudtea",
+      "icon": "ef_item_plant_crylplant_1_3",
+      "sourceName": "至晶多齿叶 材料",
+      "sourceId": "item_plant_crylplant_1_3",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_crylplant_1_3",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_crylplant_1_3.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        36,
+        22,
+        232,
+        234
+      ],
+      "sourceSha256": "d660ebe4442d77cc1181649509102b8ae5f5d55e1a2ab7337c938b2de6ebe823"
+    },
+    {
+      "gameId": "brew_water",
+      "icon": "ef_item_liquid_water",
+      "sourceName": "清水 材料",
+      "sourceId": "item_liquid_water",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_liquid_water",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_liquid_water.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        72,
+        35,
+        181,
+        218
+      ],
+      "sourceSha256": "d994c8a4ad9881dfbbd5b4b1bf943fa7b39958c650b23ddec1bea9981234df6e"
+    },
+    {
+      "gameId": "brew_vial",
+      "icon": "ef_item_glass_bottle",
+      "sourceName": "紫晶质瓶 材料",
+      "sourceId": "item_glass_bottle",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_glass_bottle",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_glass_bottle.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        50,
+        32,
+        217,
+        225
+      ],
+      "sourceSha256": "ab2fbc4e18d383adcb5c7a4a0d124f6a7e572ff742fdb85f688392ae83253a8f"
+    },
+    {
+      "gameId": "brew_yeast",
+      "icon": "ef_item_plant_mushroom_seed_1_1",
+      "sourceName": "轻红柱状菌块 培养基核",
+      "sourceId": "item_plant_mushroom_seed_1_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_mushroom_seed_1_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_mushroom_seed_1_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        30,
+        21,
+        243,
+        251
+      ],
+      "sourceSha256": "7fb6f2f147b97bbe2383659f2e6e601cabc6c65902ec226feb5ea299068226d5"
+    },
+    {
+      "gameId": "brew_filter",
+      "icon": "ef_item_quartz_glass",
+      "sourceName": "紫晶纤维 材料",
+      "sourceId": "item_quartz_glass",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_quartz_glass",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_quartz_glass.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        42,
+        9,
+        212,
+        243
+      ],
+      "sourceSha256": "a0c3ab0e130e4518adf694f48cb98f384919d6db1b67303ada65ee517a4a50a9"
+    },
+    {
+      "gameId": "brew_dry",
+      "icon": "ef_item_plant_grass_spc_powder_1",
+      "sourceName": "蓬茸锦草粉末 战术物品",
+      "sourceId": "item_plant_grass_spc_powder_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_grass_spc_powder_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_grass_spc_powder_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        21,
+        65,
+        249,
+        211
+      ],
+      "sourceSha256": "a70531f1298fb5ab13c754b53515ab2b507299d7dc27cee1b3caa74fc7704f16"
+    },
+    {
+      "gameId": "brew_extract",
+      "icon": "ef_item_plant_moss_spc_powder_1",
+      "sourceName": "荞愈药粉 战术物品",
+      "sourceId": "item_plant_moss_spc_powder_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_plant_moss_spc_powder_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_plant_moss_spc_powder_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        21,
+        65,
+        249,
+        211
+      ],
+      "sourceSha256": "798de42c0ebdaf6238efe9b46e163c935ece69fb4eec74dcedfa56b28fcfc55c"
+    },
+    {
+      "gameId": "brew_tincture",
+      "icon": "ef_item_liquid_plant_grass_1",
+      "sourceName": "锦草溶液 材料",
+      "sourceId": "item_liquid_plant_grass_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_liquid_plant_grass_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_liquid_plant_grass_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        67,
+        38,
+        186,
+        215
+      ],
+      "sourceSha256": "28cba7845b289f3f78a4fb4a79eb42e43207c24e60df54a83fbdcb8070c2c1c6"
+    },
+    {
+      "gameId": "brew_field",
+      "icon": "ef_item_bottled_flower1spc_1",
+      "sourceName": "小瓶荞复锭剂 战术物品",
+      "sourceId": "item_bottled_flower1spc_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_flower1spc_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_flower1spc_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        49,
+        19,
+        208,
+        225
+      ],
+      "sourceSha256": "7f64aae4fb6102f31abf11db59f71fce5c7ebc7d40538310f20c83c74b95c11e"
+    },
+    {
+      "gameId": "brew_sand",
+      "icon": "ef_item_bottled_rec_hp_1",
+      "sourceName": "荞愈胶囊 战术物品",
+      "sourceId": "item_bottled_rec_hp_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_rec_hp_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_rec_hp_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        40,
+        48,
+        231,
+        218
+      ],
+      "sourceSha256": "f598c5b97f3b6a9718e5a6492de98a92b6caacd716446e55c230b5ea7cf8db38"
+    },
+    {
+      "gameId": "brew_mind",
+      "icon": "ef_item_bottled_flower2spc_1",
+      "sourceName": "小瓶柑实冲剂 战术物品",
+      "sourceId": "item_bottled_flower2spc_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_flower2spc_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_flower2spc_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        49,
+        19,
+        208,
+        225
+      ],
+      "sourceSha256": "1ae9db80d685fdc2e1cef269c93826d7cadc8e75e0c992492a6a8ddf1eb2b838"
+    },
+    {
+      "gameId": "brew_snow",
+      "icon": "ef_item_bottled_grass2spc_1",
+      "sourceName": "芽针喷剂 战术物品",
+      "sourceId": "item_bottled_grass2spc_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_grass2spc_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_grass2spc_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        47,
+        6,
+        211,
+        234
+      ],
+      "sourceSha256": "590046dc09e53ad8126f354d64fb9930b718bacded86b1a35fbf2a1afc873665"
+    },
+    {
+      "gameId": "brew_dual",
+      "icon": "ef_item_bottled_flower1spc_2",
+      "sourceName": "大瓶荞复锭剂 战术物品",
+      "sourceId": "item_bottled_flower1spc_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_flower1spc_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_flower1spc_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        45,
+        19,
+        214,
+        225
+      ],
+      "sourceSha256": "0e0caf8618210d45412c5aec2276ad2e9113e9e2328ff7f166ef0fd049e77ee8"
+    },
+    {
+      "gameId": "brew_rebirth",
+      "icon": "ef_item_bottled_flower1spc_3",
+      "sourceName": "精选荞复锭剂 战术物品",
+      "sourceId": "item_bottled_flower1spc_3",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_flower1spc_3",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_flower1spc_3.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        45,
+        19,
+        214,
+        225
+      ],
+      "sourceSha256": "1fb5b111240664354494343fd6d348774cb754062eda652127b465a94fdc1a64"
+    },
+    {
+      "gameId": "brew_edge",
+      "icon": "ef_item_bottled_insec1_1",
+      "sourceName": "刻术瓶 战术物品",
+      "sourceId": "item_bottled_insec1_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_insec1_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_insec1_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        49,
+        15,
+        208,
+        223
+      ],
+      "sourceSha256": "41ef93a520fefe18e1949d3fe566fd7bf0c36ff80d31610d7a5b76f52818fd4f"
+    },
+    {
+      "gameId": "brew_arcane",
+      "icon": "ef_item_bottled_insec1_2",
+      "sourceName": "刻术铁瓶 战术物品",
+      "sourceId": "item_bottled_insec1_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_insec1_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_insec1_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        49,
+        15,
+        209,
+        223
+      ],
+      "sourceSha256": "51172df5849df090ed31ab207e7dff82f32ead37826b43309570c2fd3677d6b6"
+    },
+    {
+      "gameId": "brew_fervor",
+      "icon": "ef_item_bottled_rec_hp_4",
+      "sourceName": "芽针针剂 战术物品",
+      "sourceId": "item_bottled_rec_hp_4",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_rec_hp_4",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_rec_hp_4.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        47,
+        11,
+        214,
+        234
+      ],
+      "sourceSha256": "bf1801bedb9f784c0922db54861a5c9fe77189d338e235f2cea4753551d41cc3"
+    },
+    {
+      "gameId": "brew_hunter",
+      "icon": "ef_item_bottled_moss_1_2_1",
+      "sourceName": "意乱药剂 消耗品",
+      "sourceId": "item_bottled_moss_1_2_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_moss_1_2_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_moss_1_2_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        49,
+        19,
+        209,
+        225
+      ],
+      "sourceSha256": "4fb4f0ca2a97b9dc8a169c144b05ac5529359fb80ce9e1bb97b670fbc67d36c1"
+    },
+    {
+      "gameId": "brew_tide",
+      "icon": "ef_item_bottled_flower2spc_2",
+      "sourceName": "大瓶柑实冲剂 战术物品",
+      "sourceId": "item_bottled_flower2spc_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_flower2spc_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_flower2spc_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        45,
+        19,
+        214,
+        225
+      ],
+      "sourceSha256": "7bf7ed0959e92f8d1754649bac75e55dcade65175942487082490bd63d45c630"
+    },
+    {
+      "gameId": "brew_crimson",
+      "icon": "ef_item_bottled_rec_hp_5",
+      "sourceName": "优质芽针针剂 战术物品",
+      "sourceId": "item_bottled_rec_hp_5",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_rec_hp_5",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_rec_hp_5.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        25,
+        25,
+        225,
+        228
+      ],
+      "sourceSha256": "c11617de18c7958ffefb7d2cf92809d639c6bde35e5c58db844307e72c3713f5"
+    },
+    {
+      "gameId": "brew_bark",
+      "icon": "ef_item_bottled_rec_hp_2",
+      "sourceName": "优质荞愈胶囊 战术物品",
+      "sourceId": "item_bottled_rec_hp_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_rec_hp_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_rec_hp_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        50,
+        33,
+        211,
+        232
+      ],
+      "sourceSha256": "f9f5efcad91b0bbb107d3ccc5ae2b3029e93a654f823f6f86d95d245bf1a4a53"
+    },
+    {
+      "gameId": "brew_winter",
+      "icon": "ef_item_bottled_grass2spc_2",
+      "sourceName": "大瓶芽针喷剂 战术物品",
+      "sourceId": "item_bottled_grass2spc_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_grass2spc_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_grass2spc_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        46,
+        6,
+        213,
+        227
+      ],
+      "sourceSha256": "8ac00386a4e83e6a84999241aff68894804158dfdb7c96b2941f6b0f87dfa3fe"
+    },
+    {
+      "gameId": "brew_shelter",
+      "icon": "ef_item_bottled_rec_hp_3",
+      "sourceName": "精选荞愈胶囊 战术物品",
+      "sourceId": "item_bottled_rec_hp_3",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_rec_hp_3",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_rec_hp_3.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        39,
+        27,
+        228,
+        239
+      ],
+      "sourceSha256": "44fd0eaf665872ad1d76c9aeaae77148ffc924270aaf0c2f489ffabfd035e379"
+    },
+    {
+      "gameId": "brew_cloud",
+      "icon": "ef_item_bottled_flower2spc_3",
+      "sourceName": "精选柑实冲剂 战术物品",
+      "sourceId": "item_bottled_flower2spc_3",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_flower2spc_3",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_flower2spc_3.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        45,
+        19,
+        214,
+        225
+      ],
+      "sourceSha256": "4d5769f01938851d04ebfae35fbc0a57c053f8f03c9caab767628a967b107071"
+    },
+    {
+      "gameId": "brew_trail",
+      "icon": "ef_item_bottled_grass1spc_1",
+      "sourceName": "锦草凉茶 战术物品",
+      "sourceId": "item_bottled_grass1spc_1",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_grass1spc_1",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_grass1spc_1.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        34,
+        32,
+        226,
+        216
+      ],
+      "sourceSha256": "6561af4c85712c44db4e888cfca024ae64e6380331ce4853ee29d513b4b7323f"
+    },
+    {
+      "gameId": "brew_lantern",
+      "icon": "ef_item_bottled_food_4",
+      "sourceName": "锦草软饮 战术物品",
+      "sourceId": "item_bottled_food_4",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_food_4",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_food_4.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        64,
+        38,
+        196,
+        216
+      ],
+      "sourceSha256": "9a5c8e54e346431098abdf16ffefa955ead96ae2a14602d1c921eb9d65df30c1"
+    },
+    {
+      "gameId": "brew_prospector",
+      "icon": "ef_item_bottled_grass1spc_2",
+      "sourceName": "大碗锦草凉茶 战术物品",
+      "sourceId": "item_bottled_grass1spc_2",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_grass1spc_2",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_grass1spc_2.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        17,
+        68,
+        236,
+        183
+      ],
+      "sourceSha256": "e494a58b4a999f48a2aa29b9958932fb695ad601b6ce897ae4bbe0a488985955"
+    },
+    {
+      "gameId": "brew_pilgrim",
+      "icon": "ef_item_bottled_food_5",
+      "sourceName": "优质锦草软饮 战术物品",
+      "sourceId": "item_bottled_food_5",
+      "itemUrl": "https://warfarin.wiki/cn/items/item_bottled_food_5",
+      "imageUrl": "https://static.warfarin.wiki/v5/itemicon/item_bottled_food_5.webp",
+      "originalSize": [
+        254,
+        254
+      ],
+      "crop": [
+        59,
+        25,
+        204,
+        237
+      ],
+      "sourceSha256": "b8ea6d8dd38838e9e500b7f809361e230cc5583bb7388bd7278f0205b472596d"
+    }
+  ]
+}

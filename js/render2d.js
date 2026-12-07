@@ -305,9 +305,8 @@ R.render = () => {
     const last = G.S.harvestedHerbs?.[h.key] || 0; if (last && herbNow - last < HERB_REGROW) continue;
     const [x,y] = coord(h.x,h.y); if (!visible(x,y,70)) continue;
     queue.push({ y: h.x + h.y, draw: () => {
-      ellipse(x,y,12*zoom,5*zoom,'#172b2955'); ctx.strokeStyle=HERBS[h.id].c;ctx.lineWidth=3*zoom;
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-20*zoom);ctx.moveTo(x,y-7*zoom);ctx.lineTo(x-9*zoom,y-15*zoom);ctx.moveTo(x,y-11*zoom);ctx.lineTo(x+9*zoom,y-20*zoom);ctx.stroke();
-      ellipse(x,y-23*zoom,5*zoom,4*zoom,HERBS[h.id].c);
+      ellipse(x,y,12*zoom,5*zoom,'#172b2955');
+      const im = image(IC(HERBS[h.id].icon)); if (im.complete && im.naturalWidth) ctx.drawImage(im,x-17*zoom,y-30*zoom,34*zoom,34*zoom);
       if (Math.hypot(h.x-P.x,h.y-P.y)<105) label(HERBS[h.id].name+' · F 採集',x,y-34*zoom,'#a9ecc7',11);
     } });
   }

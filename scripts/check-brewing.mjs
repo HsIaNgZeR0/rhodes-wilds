@@ -1,7 +1,8 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';import {HERBS,REAGENTS,INTERMEDIATES,BREW_POTIONS,BREW_RECIPES,maxBrew,brewBatch,createHerbPatches,harvestHerb,HERB_REGROW} from '../js/brewing.js';
 import {MATS,CONSUM} from '../js/data.js';import {genWorld,zoneIndexAt} from '../js/world.js';import {iconId} from '../js/icons.js';import {campAction,placeCampNpcs,installCamp,campPanel} from '../js/camp.js';
 assert.equal(Object.keys(BREW_POTIONS).length,20);assert.equal(Object.keys(HERBS).length,14);assert.equal(Object.keys(REAGENTS).length,4);assert.equal(Object.keys(INTERMEDIATES).length,3);
-for(const id of Object.keys({...HERBS,...REAGENTS,...INTERMEDIATES})){assert(MATS[id]);assert(Object.values(BREW_RECIPES).some(r=>r.need[id]),id+' 必須有用途');assert(iconId(id).startsWith('data:image/svg+xml,'));}
+for(const id of Object.keys({...HERBS,...REAGENTS,...INTERMEDIATES})){assert(MATS[id]);assert(Object.values(BREW_RECIPES).some(r=>r.need[id]),id+' 必須有用途');assert(iconId(id).startsWith('assets/icon/ef_'));assert(fs.existsSync(new URL('../'+iconId(id),import.meta.url)));}
 for(const [id,r]of Object.entries(BREW_RECIPES)){assert(MATS[id]||CONSUM[id]);for(const k of Object.keys(r.need))assert(MATS[k]);assert(!r.need[id]);assert(r.out>0);assert(iconId(id));}
 for(const p of Object.values(BREW_POTIONS))assert(p.heal||p.hot||p.sp||p.buff||p.iframe||p.cleanse);
 const world=genWorld(),patches=createHerbPatches(world,zoneIndexAt);assert.equal(patches.length,140);assert.deepEqual(patches,createHerbPatches(world,zoneIndexAt));assert.equal(new Set(patches.map(p=>p.key)).size,patches.length);
@@ -20,3 +21,8 @@ const {G:game}=await import('../js/game.js');game.S=game.load();assert.deepEqual
 for(const id of Object.keys(BREW_POTIONS)){game.buffs=[];game.P.potCd={};game.S.stack[id]=2;game.usePotion(id);assert.equal(game.S.stack[id],1);assert(game.P.potCd[id]>0);game.usePotion(id);assert.equal(game.S.stack[id],1);}
 game.buffs=[];game.P.potCd={};game.S.stack.brew_edge=2;game.S.stack.brew_arcane=2;game.usePotion('brew_edge');game.usePotion('brew_arcane');assert.equal(game.S.stack.brew_arcane,2);game.P.potCd={};game.usePotion('brew_arcane');assert.equal(game.buffs.filter(b=>b.brewGroup==='offense').length,1);assert.equal(game.buffs.find(b=>b.brewGroup==='offense').id,'brew_arcane');
 console.log('通過：20 種藥物實際使用、同類冷卻／增益替換、採集存檔預設欄位');
+
+const sources=JSON.parse(fs.readFileSync(new URL('../assets/icon/endfield-sources.json',import.meta.url),'utf8'));assert.equal(sources.assets.length,41);
+for(const a of sources.assets){const png=fs.readFileSync(new URL('../assets/icon/'+a.icon+'.png',import.meta.url));assert.equal(png.readUInt32BE(16),128);assert.equal(png.readUInt32BE(20),128);assert.equal(iconId(a.gameId),'assets/icon/'+a.icon+'.png');assert(a.sourceSha256 && a.crop && a.itemUrl && a.imageUrl);}
+const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');assert(!html.includes('id="start"'));assert(!html.includes("G.ui.open('help')"));assert(html.includes("getElementById('loading').remove()"));
+console.log('通過：41 張終末地本機圖示、128×128 尺寸／來源紀錄、載入完成直接入場');

@@ -68,3 +68,49 @@ export function harvestHerb(G,patch,now=Date.now()){
  const last=G.S.harvestedHerbs[patch.key]||0;if(last&&now-last<HERB_REGROW)return false;
  G.S.harvestedHerbs[patch.key]=now;G.addStack(patch.id,3);return true;
 }
+
+// 終末地原圖已下載至 assets/icon；來源、原檔雜湊與裁切資訊見 endfield-sources.json。
+const BREW_ICONS = {
+  "herb_yarrow": "ef_item_plant_grass_1",
+  "herb_sandroot": "ef_item_plant_sp_3",
+  "herb_moss": "ef_item_drop_babyents_1",
+  "herb_bluecap": "ef_item_plant_mushroom_2_2",
+  "herb_frostbell": "ef_item_plant_crylplant_1_1",
+  "herb_snowlichen": "ef_item_plant_moss_3",
+  "herb_sootmint": "ef_item_plant_grass_2",
+  "herb_copperbud": "ef_item_plant_moss_1",
+  "herb_goldbloom": "ef_item_plant_sp_4",
+  "herb_thistle": "ef_item_plant_grass_spc_2",
+  "herb_saltkelp": "ef_item_plant_crylplant_2_1",
+  "herb_mooncoral": "ef_item_plant_crylplant_2_2",
+  "herb_reishi": "ef_item_plant_mushroom_2_1",
+  "herb_cloudtea": "ef_item_plant_crylplant_1_3",
+  "brew_water": "ef_item_liquid_water",
+  "brew_vial": "ef_item_glass_bottle",
+  "brew_yeast": "ef_item_plant_mushroom_seed_1_1",
+  "brew_filter": "ef_item_quartz_glass",
+  "brew_dry": "ef_item_plant_grass_spc_powder_1",
+  "brew_extract": "ef_item_plant_moss_spc_powder_1",
+  "brew_tincture": "ef_item_liquid_plant_grass_1",
+  "brew_field": "ef_item_bottled_flower1spc_1",
+  "brew_sand": "ef_item_bottled_rec_hp_1",
+  "brew_mind": "ef_item_bottled_flower2spc_1",
+  "brew_snow": "ef_item_bottled_grass2spc_1",
+  "brew_dual": "ef_item_bottled_flower1spc_2",
+  "brew_rebirth": "ef_item_bottled_flower1spc_3",
+  "brew_edge": "ef_item_bottled_insec1_1",
+  "brew_arcane": "ef_item_bottled_insec1_2",
+  "brew_fervor": "ef_item_bottled_rec_hp_4",
+  "brew_hunter": "ef_item_bottled_moss_1_2_1",
+  "brew_tide": "ef_item_bottled_flower2spc_2",
+  "brew_crimson": "ef_item_bottled_rec_hp_5",
+  "brew_bark": "ef_item_bottled_rec_hp_2",
+  "brew_winter": "ef_item_bottled_grass2spc_2",
+  "brew_shelter": "ef_item_bottled_rec_hp_3",
+  "brew_cloud": "ef_item_bottled_flower2spc_3",
+  "brew_trail": "ef_item_bottled_grass1spc_1",
+  "brew_lantern": "ef_item_bottled_food_4",
+  "brew_prospector": "ef_item_bottled_grass1spc_2",
+  "brew_pilgrim": "ef_item_bottled_food_5"
+};
+for (const collection of [HERBS, REAGENTS, INTERMEDIATES, BREW_POTIONS]) for (const [id,item] of Object.entries(collection)) item.icon = BREW_ICONS[id];
